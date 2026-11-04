@@ -1,0 +1,154 @@
+import type { Perfil, ResultadoPontuacao, Pesos } from "@/lib/engine/types";
+
+export type TipoOferta = "CDB" | "LCI" | "LCA";
+export type Indexador = "pos" | "pre" | "ipca";
+export type TipoLiquidez = "diaria" | "carencia" | "vencimento";
+export type Rating =
+  | "AAA"
+  | "AA"
+  | "A"
+  | "BBB"
+  | "BB"
+  | "B"
+  | "CCC"
+  | "CC"
+  | "C"
+  | "nao_informado";
+
+export type PrazoOferta =
+  | { tipo: "meses"; meses: number }
+  /** Data ISO (AAAA-MM-DD). */
+  | { tipo: "data"; data: string };
+
+export interface Oferta {
+  id: string;
+  /** Posição fixa na paleta de gráficos: a cor acompanha a oferta. */
+  cor: number;
+  nome: string;
+  instituicao: string;
+  tipo: TipoOferta;
+  indexador: Indexador;
+  /** % do CDI (pós), % a.a. (pré) ou spread sobre o IPCA em % a.a. (híbrido). */
+  taxa: number;
+  prazo: PrazoOferta;
+  liquidez: TipoLiquidez;
+  /** Usado só quando `liquidez` é "carencia". */
+  carenciaMeses: number;
+  aplicacaoMinima: number;
+  rating: Rating;
+}
+
+export interface Investidor {
+  valor: number;
+  horizonteMeses: number;
+  precisaLiquidez: boolean;
+  perfil: Perfil;
+  /**
+   * Quando ativo, soma o valor de todas as ofertas da mesma instituição na
+   * verificação do FGC (carteira). Desativado, trata as ofertas como alternativas.
+   */
+  somarExposicao: boolean;
+}
+
+export interface CurvaAnual {
+  ano: number;
+  valor: number;
+}
+
+/** Taxas em % a.a. */
+export interface Premissas {
+  cdiAtual: number;
+  selicAtual: number;
+  cdiProjetado: number;
+  ipcaProjetado: number;
+  ipca12Meses: number;
+  /** Quando verdadeiro, as projeções acompanham o horizonte a partir da curva Focus. */
+  projecaoAutomatica: boolean;
+  selicFimDeAno: CurvaAnual[];
+  ipcaAnual: CurvaAnual[];
+  origem: "bcb" | "padrao";
+  /** Data ISO da última atualização dos dados de mercado. */
+  atualizadoEm: string;
+  /** Data ISO do último Boletim Focus usado, se houver. */
+  dataFocus: string | null;
+}
+
+export type IdIndicador =
+  | "rentabilidade"
+  | "seguranca"
+  | "liquidez"
+  | "aderencia"
+  | "acessibilidade";
+
+export type SituacaoPrazo =
+  /** O vencimento cai no horizonte ou antes dele. */
+  | "vence_no_horizonte"
+  /** Vence depois, mas pode ser resgatado no horizonte. */
+  | "resgate_antecipado"
+  /** Vence depois e não há como resgatar no horizonte. */
+  | "bloqueado";
+
+export interface Simulacao {
+  situacao: SituacaoPrazo;
+  dataVencimento: string;
+  dataResgate: string;
+  diasCorridos: number;
+  diasUteis: number;
+  venceAntesDoHorizonte: boolean;
+  valorInvestido: number;
+  valorBruto: number;
+  rendimentoBruto: number;
+  iof: number;
+  ir: number;
+  aliquotaIR: number;
+  valorLiquido: number;
+  /** Taxa líquida anualizada (base 252), em %. */
+  rentabilidadeLiquidaAa: number;
+  /** Quanto o rendimento líquido representa do CDI bruto, em % do CDI. */
+  pctCdiBruto: number;
+  /** Comparação com um CDB de 100% do CDI após os mesmos impostos: a métrica da nota. */
+  pctCdiLiquido: number;
+  /** % do CDI que um CDB tributado precisaria pagar para empatar. */
+  cdbEquivalentePctCdi: number;
+  /** Taxa bruta anual que um CDB tributado precisaria pagar para empatar, em %. */
+  cdbEquivalenteTaxaAa: number;
+}
+
+export type Severidade = "info" | "aviso" | "critico";
+
+export interface Alerta {
+  id: string;
+  severidade: Severidade;
+  mensagem: string;
+}
+
+export interface ContextoRendaFixa {
+  oferta: Oferta;
+  investidor: Investidor;
+  simulacao: Simulacao;
+  /** Valor considerado na instituição para o limite do FGC. */
+  exposicaoInstituicao: number;
+}
+
+export interface ResultadoOferta {
+  oferta: Oferta;
+  simulacao: Simulacao;
+  exposicaoInstituicao: number;
+  pontuacao: ResultadoPontuacao<IdIndicador>;
+  alertas: Alerta[];
+}
+
+export interface PontoEvolucao {
+  mes: number;
+  /** Valor líquido por oferta (id → R$), se resgatado naquele mês. */
+  valores: Record<string, number>;
+}
+
+export interface ResultadoComparacao {
+  pesos: Pesos<IdIndicador>;
+  resultados: ResultadoOferta[];
+  /** Ids ordenados pela nota, com desempate pela rentabilidade líquida. */
+  ranking: string[];
+  evolucao: PontoEvolucao[];
+  resumo: string[];
+}

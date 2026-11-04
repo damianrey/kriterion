@@ -1,0 +1,44 @@
+name: Atualizar dados de ações dos EUA
+
+on:
+  schedule:
+    # 7h47 de Brasília, às terças e sextas: a SEC publica preços só duas vezes por mês.
+    - cron: "47 10 * * 2,5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# O mesmo grupo do fluxo brasileiro: os dois nunca publicam ao mesmo tempo.
+concurrency:
+  group: atualizar-acoes
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Se a SEC falhar, ou a base vier ruim, o job para e o site segue com a base anterior.
+      - run: npm run dados:acoes-eua
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - run: npm test
+      - name: Publicar a base nova
+        run: |
+          if git diff --quiet -- data/acoes-eua.json; then
+            echo "Sem novidades."
+            exit 0
+          fi
+          # A Vercel Hobby recusa deploys de autores de fora da conta em repositórios privados.
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add data/acoes-eua.json
+          git commit -m "chore(dados): atualiza base de ações dos EUA"
+          git push

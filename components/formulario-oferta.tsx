@@ -1,0 +1,206 @@
+"use client";
+
+import { useState } from "react";
+import { OPCOES_INDEXADOR, OPCOES_LIQUIDEZ, OPCOES_RATING, OPCOES_TIPO } from "@/config/rotulos";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { adicionarMeses } from "@/lib/fixed-income/calendario";
+import { dataDeVencimento } from "@/lib/fixed-income/simulacao";
+import type { Indexador, Oferta } from "@/lib/fixed-income/types";
+import { validarOferta } from "@/lib/fixed-income/validacao";
+import { CampoData, CampoNumero, CampoSelect, CampoTexto } from "./campos";
+
+const SUFIXO_TAXA: Record<Indexador, string> = { pos: "% do CDI", pre: "% a.a.", ipca: "% a.a." };
+const ROTULO_TAXA: Record<Indexador, string> = {
+  pos: "Taxa contratada",
+  pre: "Taxa contratada",
+  ipca: "Taxa acima do IPCA",
+};
+
+const OPCOES_PRAZO = [
+  { value: "meses" as const, label: "Em meses" },
+  { value: "data" as const, label: "Data de vencimento" },
+];
+
+function Formulario({
+  inicial,
+  dataBase,
+  onSalvar,
+  onCancelar,
+}: {
+  inicial: Oferta;
+  dataBase: string;
+  onSalvar: (oferta: Oferta) => void;
+  onCancelar: () => void;
+}) {
+  const [oferta, setOferta] = useState(inicial);
+  const atualizar = (parcial: Partial<Oferta>) => setOferta((atual) => ({ ...atual, ...parcial }));
+  const problemas = validarOferta(oferta, dataBase);
+  const faltaIdentificacao = !oferta.nome.trim() || !oferta.instituicao.trim();
+
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(evento) => {
+        evento.preventDefault();
+        if (!faltaIdentificacao) onSalvar(oferta);
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <CampoTexto
+          rotulo="Nome ou apelido"
+          valor={oferta.nome}
+          placeholder="CDB 110% 2 anos"
+          onChange={(nome) => atualizar({ nome })}
+        />
+        <CampoTexto
+          rotulo="Instituição emissora"
+          valor={oferta.instituicao}
+          placeholder="Banco X"
+          onChange={(instituicao) => atualizar({ instituicao })}
+        />
+        <CampoSelect
+          rotulo="Tipo"
+          valor={oferta.tipo}
+          opcoes={OPCOES_TIPO}
+          onChange={(tipo) => atualizar({ tipo })}
+        />
+        <CampoSelect
+          rotulo="Indexador"
+          valor={oferta.indexador}
+          opcoes={OPCOES_INDEXADOR}
+          onChange={(indexador) => atualizar({ indexador })}
+        />
+        <CampoNumero
+          rotulo={ROTULO_TAXA[oferta.indexador]}
+          sufixo={SUFIXO_TAXA[oferta.indexador]}
+          valor={oferta.taxa}
+          min={0}
+          max={1000}
+          onChange={(taxa) => atualizar({ taxa })}
+        />
+        <CampoNumero
+          rotulo="Aplicação mínima"
+          prefixo="R$"
+          valor={oferta.aplicacaoMinima}
+          min={0}
+          onChange={(aplicacaoMinima) => atualizar({ aplicacaoMinima })}
+        />
+        <CampoSelect
+          rotulo="Prazo até o vencimento"
+          valor={oferta.prazo.tipo}
+          opcoes={OPCOES_PRAZO}
+          onChange={(tipo) =>
+            atualizar({
+              prazo:
+                tipo === "data"
+                  ? { tipo, data: dataDeVencimento(oferta, dataBase) }
+                  : { tipo, meses: 24 },
+            })
+          }
+        />
+        {oferta.prazo.tipo === "meses" ? (
+          <CampoNumero
+            rotulo="Meses até o vencimento"
+            sufixo="meses"
+            casas={0}
+            valor={oferta.prazo.meses}
+            min={1}
+            max={600}
+            onChange={(meses) => atualizar({ prazo: { tipo: "meses", meses: Math.round(meses) } })}
+          />
+        ) : (
+          <CampoData
+            rotulo="Vencimento"
+            valor={oferta.prazo.data || adicionarMeses(dataBase, 12)}
+            onChange={(data) => atualizar({ prazo: { tipo: "data", data } })}
+          />
+        )}
+        <CampoSelect
+          rotulo="Liquidez"
+          valor={oferta.liquidez}
+          opcoes={OPCOES_LIQUIDEZ}
+          onChange={(liquidez) => atualizar({ liquidez })}
+        />
+        {oferta.liquidez === "carencia" ? (
+          <CampoNumero
+            rotulo="Carência"
+            sufixo="meses"
+            casas={0}
+            valor={oferta.carenciaMeses}
+            min={0}
+            max={600}
+            onChange={(carenciaMeses) => atualizar({ carenciaMeses: Math.round(carenciaMeses) })}
+            ajuda="Período em que não é possível resgatar. Depois dele, a oferta é tratada como resgatável."
+          />
+        ) : null}
+        <CampoSelect
+          rotulo="Rating do emissor"
+          valor={oferta.rating}
+          opcoes={OPCOES_RATING}
+          onChange={(rating) => atualizar({ rating })}
+          ajuda="Opcional. Nota de uma agência de risco para o emissor."
+        />
+      </div>
+
+      {problemas.length > 0 ? (
+        <ul className="grid gap-1 text-xs text-[var(--aviso)]">
+          {problemas.map((problema) => (
+            <li key={problema}>{problema}</li>
+          ))}
+        </ul>
+      ) : null}
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancelar}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={faltaIdentificacao}>
+          Salvar oferta
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+export function DialogoOferta({
+  oferta,
+  dataBase,
+  onSalvar,
+  onFechar,
+}: {
+  /** Oferta em edição; null mantém o diálogo fechado. */
+  oferta: Oferta | null;
+  dataBase: string;
+  onSalvar: (oferta: Oferta) => void;
+  onFechar: () => void;
+}) {
+  return (
+    <Dialog open={oferta !== null} onOpenChange={(aberto) => !aberto && onFechar()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{oferta?.nome ? "Editar oferta" : "Nova oferta"}</DialogTitle>
+          <DialogDescription>
+            Informe os dados da oferta como aparecem na corretora ou no banco.
+          </DialogDescription>
+        </DialogHeader>
+        {oferta ? (
+          <Formulario
+            key={oferta.id}
+            inicial={oferta}
+            dataBase={dataBase}
+            onSalvar={onSalvar}
+            onCancelar={onFechar}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

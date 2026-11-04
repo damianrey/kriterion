@@ -1,0 +1,43 @@
+name: Atualizar dados de ações
+
+on:
+  schedule:
+    # 6h17 de Brasília, de terça a sábado: depois de a B3 publicar o pregão anterior.
+    - cron: "17 9 * * 2-6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-acoes
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Se a CVM ou a B3 falharem, ou a base vier ruim, o job para e o site segue com a base anterior.
+      - run: npm run dados:acoes
+      - run: npm run dados:etfs
+      - run: npm run dados:fiis
+      - run: npm test
+      - name: Publicar a base nova
+        run: |
+          if git diff --quiet -- data/acoes.json data/etfs.json data/fiis.json; then
+            echo "Sem novidades."
+            exit 0
+          fi
+          # A Vercel Hobby recusa deploys de autores de fora da conta em repositórios privados.
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add data/acoes.json data/etfs.json data/fiis.json
+          git commit -m "chore(dados): atualiza bases de ações, ETFs e FIIs"
+          git push
