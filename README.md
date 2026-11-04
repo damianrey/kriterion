@@ -81,6 +81,7 @@ Os tipos principais são `Oferta`, `Premissas` e `Investidor` (`lib/fixed-income
 2. **Vercel:** importe o repositório. O framework é detectado sozinho, sem configuração extra. Variáveis de ambiente, todas opcionais:
    - `BRAPI_TOKEN`: token gratuito da brapi para preços de ações mais recentes. Fica só no servidor.
    - `SITE_URL`: endereço público, se usar domínio próprio. Sem ele, a imagem de prévia usa o endereço de produção da Vercel.
+   - `NEXT_PUBLIC_PIX_CHAVE`, `NEXT_PUBLIC_PIX_NOME` e `NEXT_PUBLIC_PIX_CIDADE`: com os três, o rodapé mostra "Apoie o projeto", com QR code e Pix copia e cola. Sem eles, o link não aparece. Como os valores vão para o navegador, use uma chave aleatória.
 3. **Segredo no GitHub:** em Settings → Secrets and variables → Actions, crie `SEC_USER_AGENT` no formato `Nome contato@exemplo.com`. A SEC pede um contato nas consultas automáticas, e os workflows dos EUA param com erro sem ele.
 4. **Primeira execução:** em Actions, rode cada workflow de atualização com **Run workflow** e confira se ele publica um commit em `data/` e se a Vercel faz um deploy novo.
 

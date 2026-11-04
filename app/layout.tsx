@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
+import { Apoio } from "@/components/apoio";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <footer className="sticky bottom-0 z-40 border-t bg-card/95 px-4 py-2 text-center text-xs text-muted-foreground backdrop-blur max-lg:px-2 max-lg:pt-1 max-lg:pb-[calc(0.25rem+env(safe-area-inset-bottom))] max-lg:text-[11px] max-lg:leading-tight">
             Ferramenta educacional. Não constitui recomendação de investimento. Simulações
             baseadas em premissas que podem não se confirmar.
+            <Apoio />
           </footer>
         </ThemeProvider>
       </body>
