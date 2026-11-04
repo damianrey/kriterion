@@ -50,7 +50,9 @@
 
 :root {
   /* No celular, o aviso legal fica na borda da tela, e a barra flutua logo acima. */
-  --altura-aviso: calc(2.5rem + env(safe-area-inset-bottom));
+  /* Estimativas até o MedidorRodape medir a altura real. */
+  --faixa-gesto: max(0.375rem, calc(env(safe-area-inset-bottom) - 0.75rem));
+  --altura-aviso: calc(2.3rem + var(--faixa-gesto));
   --altura-barra: calc(var(--altura-aviso) + 4rem);
   --background: #f9f9f7;
   --foreground: #0b0b0b;
@@ -201,14 +203,14 @@
 /* Em telas largas, o aviso legal cabe em uma linha. */
 @media (min-width: 640px) {
   :root {
-    --altura-aviso: calc(1.5rem + env(safe-area-inset-bottom));
+    --altura-aviso: calc(1.6rem + var(--faixa-gesto));
   }
 }
 
 /* Em telas estreitas, o aviso legal ocupa três linhas. */
 @media (max-width: 374px) {
   :root {
-    --altura-aviso: calc(3.25rem + env(safe-area-inset-bottom));
+    --altura-aviso: calc(3.1rem + var(--faixa-gesto));
   }
 }
 

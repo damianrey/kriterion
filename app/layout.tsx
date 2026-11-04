@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Apoio } from "@/components/apoio";
 import { RegistroServiceWorker } from "@/components/app-instalavel";
+import { MedidorRodape } from "@/components/medidor-rodape";
+import { ID_RODAPE } from "@/lib/rodape";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -65,11 +67,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <div className="flex-1">{children}</div>
-          <footer className="sticky bottom-0 z-40 border-t bg-card/95 px-4 py-2 text-center text-xs text-muted-foreground backdrop-blur max-lg:px-2 max-lg:pt-1 max-lg:pb-[calc(0.25rem+env(safe-area-inset-bottom))] max-lg:text-[11px] max-lg:leading-tight">
-            Ferramenta educacional. Não constitui recomendação de investimento. Simulações
-            baseadas em premissas que podem não se confirmar.
+          {/* No celular fica fixo, como a barra de abas: assim os dois não se separam quando o
+              iOS estica a página ao chegar no fim. A faixa do gesto de início usa só o necessário. */}
+          <footer
+            id={ID_RODAPE}
+            className="bottom-0 z-40 border-t bg-card/95 px-4 py-2 text-center text-xs text-muted-foreground backdrop-blur max-lg:fixed max-lg:inset-x-0 max-lg:px-3 max-lg:pt-1.5 max-lg:pb-[max(0.375rem,calc(env(safe-area-inset-bottom)-0.75rem))] max-lg:text-[11px] max-lg:leading-snug lg:sticky"
+          >
+            Ferramenta educacional. Não constitui recomendação de investimento.
+            {/* Os cenários do simulador já repetem este aviso; nas telas estreitas, sai do rodapé. */}
+            <span className="max-sm:hidden">
+              {" "}
+              Simulações baseadas em premissas que podem não se confirmar.
+            </span>
             <Apoio />
           </footer>
+          <MedidorRodape />
           <RegistroServiceWorker />
         </ThemeProvider>
       </body>
