@@ -16,7 +16,18 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   poweredByHeader: false,
   headers() {
-    return [{ source: "/:path*", headers: CABECALHOS_DE_SEGURANCA }];
+    return [
+      { source: "/:path*", headers: CABECALHOS_DE_SEGURANCA },
+      {
+        // Sem cache no service worker: cada visita confere se há versão nova.
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
   },
   partialPrefetching: true,
   turbopack: {

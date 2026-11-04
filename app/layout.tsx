@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Apoio } from "@/components/apoio";
+import { RegistroServiceWorker } from "@/components/app-instalavel";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -40,11 +41,18 @@ export const metadata: Metadata = {
     description: DESCRICAO,
   },
   twitter: { card: "summary_large_image" },
+  // Aberto pela tela de início do iPhone, roda em tela cheia, sem a barra do Safari.
+  appleWebApp: { capable: true, title: "kriterion", statusBarStyle: "default" },
 };
 
 /** Deixa a barra inferior ir até a borda, e o CSS desconta a área do gesto do iPhone. */
 export const viewport: Viewport = {
   viewportFit: "cover",
+  // Cor da barra de status e da janela do app instalado, igual ao fundo de cada tema.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f9f9f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0d0d" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -62,6 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             baseadas em premissas que podem não se confirmar.
             <Apoio />
           </footer>
+          <RegistroServiceWorker />
         </ThemeProvider>
       </body>
     </html>

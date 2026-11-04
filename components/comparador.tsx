@@ -35,6 +35,7 @@ import { compararOfertas } from "@/lib/fixed-income/comparacao";
 import { aplicarProjecao, mesclarDadosMercado } from "@/lib/fixed-income/projecao";
 import type { Investidor, Oferta, Premissas } from "@/lib/fixed-income/types";
 import { AbaAcoes } from "./aba-acoes";
+import { AvisoInstalacao, AvisoSemConexao } from "./app-instalavel";
 import { AbaEtfs } from "./aba-etfs";
 import { AbaFiis } from "./aba-fiis";
 import {
@@ -369,6 +370,9 @@ export function Comparador() {
           <BotaoTema />
         </div>
       </header>
+
+      <AvisoSemConexao />
+      <AvisoInstalacao />
 
       {/* Ações do Brasil e dos EUA dividem uma aba, com o mercado escolhido dentro dela. */}
       <Tabs

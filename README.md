@@ -75,6 +75,14 @@ A lógica de cálculo fica em funções puras, sem dependência de interface. Pa
 
 Os tipos principais são `Oferta`, `Premissas` e `Investidor` (`lib/fixed-income/types.ts`), e `Indicador` e `ResultadoPontuacao` (`lib/engine/types.ts`).
 
+## App instalável (PWA)
+
+O site pode ser instalado como app, sem loja de aplicativos. No iPhone, abra no Safari, toque em Compartilhar e depois em **Adicionar à Tela de Início**. No Android e no computador, o Chrome e o Edge mostram a opção de instalar, e o próprio site oferece um botão.
+
+- `app/manifest.ts`, `app/apple-icon.tsx` e `app/icone-*.png/`: nome, cores e ícones do app.
+- `public/sw.js`: service worker. Guarda a página, os arquivos e as últimas bases consultadas, para o app abrir sem internet com os dados mais recentes que o aparelho viu. Só é registrado em produção. Para descartar os caches antigos, mude `VERSAO` no arquivo.
+- `components/app-instalavel.tsx`: registro do service worker, aviso de falta de conexão e aviso de instalação, que some quando a pessoa o fecha ou instala o app.
+
 ## Publicação no GitHub e na Vercel
 
 1. **Repositório:** suba o projeto para o GitHub. Os arquivos `.env*` (menos `.env.example`), `.next` e `node_modules` já ficam de fora pelo `.gitignore`. Antes de deixar o repositório público, veja [Fontes e licenças dos dados](#fontes-e-licenças-dos-dados).
