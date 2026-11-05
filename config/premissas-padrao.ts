@@ -8,6 +8,7 @@ export const PREMISSAS_PADRAO: Premissas = {
   ipcaProjetado: 4.5,
   ipca12Meses: 4.58,
   projecaoAutomatica: true,
+  reinvestimento: "taxa",
   selicFimDeAno: [
     { ano: 2026, valor: 13.25 },
     { ano: 2027, valor: 11.75 },

@@ -4,6 +4,17 @@ import type { Perfil, ResultadoPontuacao, Pesos } from "@/lib/engine/types";
 export type TipoOferta = "CDB" | "LCI" | "LCA" | "Tesouro";
 /** "selic" só existe no Tesouro Selic: a taxa é o acréscimo sobre a Selic. */
 export type Indexador = "pos" | "pre" | "ipca" | "selic";
+/**
+ * Como o título do Tesouro paga: tudo no vencimento ("unico"), juros a cada seis meses
+ * ("semestral") ou em parcelas mensais depois de uma data de conversão ("renda", o Renda+, e
+ * "educa", o Educa+).
+ */
+export type FluxoTesouro = "unico" | "semestral" | "renda" | "educa";
+/**
+ * Onde entram os pagamentos de títulos que pagam antes do vencimento: na taxa do próprio
+ * título, no Tesouro Selic, ou parados até o resgate.
+ */
+export type Reinvestimento = "taxa" | "selic" | "parado";
 export type TipoLiquidez = "diaria" | "carencia" | "vencimento";
 export type Rating =
   | "AAA"
@@ -38,6 +49,8 @@ export interface Oferta {
   carenciaMeses: number;
   aplicacaoMinima: number;
   rating: Rating;
+  /** Só no Tesouro. Ausente é "unico": o valor sai todo no vencimento ou no resgate. */
+  fluxo?: FluxoTesouro;
 }
 
 export interface Investidor {
@@ -66,6 +79,8 @@ export interface Premissas {
   ipca12Meses: number;
   /** Quando verdadeiro, as projeções acompanham o horizonte a partir da curva Focus. */
   projecaoAutomatica: boolean;
+  /** Destino dos juros semestrais e das parcelas do Renda+ e do Educa+ recebidos até o resgate. */
+  reinvestimento: Reinvestimento;
   selicFimDeAno: CurvaAnual[];
   ipcaAnual: CurvaAnual[];
   origem: "bcb" | "padrao";

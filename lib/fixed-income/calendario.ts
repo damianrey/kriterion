@@ -78,11 +78,40 @@ export function ehDiaUtil(iso: string): boolean {
   return !feriadosNacionais(Number(iso.slice(0, 4))).has(iso);
 }
 
-/** Dias úteis em [inicio, fim): conta o dia da aplicação e exclui o do resgate. */
-export function diasUteis(inicio: string, fim: string): number {
-  let contagem = 0;
-  for (let ms = paraUTC(inicio), limite = paraUTC(fim); ms < limite; ms += MS_POR_DIA) {
-    if (ehDiaUtil(paraISO(ms))) contagem++;
+/** Por ano: quantos dias úteis vêm antes de cada dia do ano (índice 0 = 1º de janeiro). */
+const uteisAntesPorAno = new Map<number, Uint16Array>();
+
+function uteisAntesNoAno(ano: number): Uint16Array {
+  const emCache = uteisAntesPorAno.get(ano);
+  if (emCache) return emCache;
+  const inicio = Date.UTC(ano, 0, 1);
+  const dias = Math.round((Date.UTC(ano + 1, 0, 1) - inicio) / MS_POR_DIA);
+  const antes = new Uint16Array(dias + 1);
+  for (let dia = 0; dia < dias; dia++) {
+    antes[dia + 1] = antes[dia] + (ehDiaUtil(paraISO(inicio + dia * MS_POR_DIA)) ? 1 : 0);
   }
-  return contagem;
+  uteisAntesPorAno.set(ano, antes);
+  return antes;
+}
+
+/** Dias úteis de 1º de janeiro do ano de referência até a data, sem contar a data. */
+function uteisDesde(anoReferencia: number, iso: string): number {
+  const ano = Number(iso.slice(0, 4));
+  let total = 0;
+  for (let corrente = anoReferencia; corrente < ano; corrente++) {
+    const tabela = uteisAntesNoAno(corrente);
+    total += tabela[tabela.length - 1];
+  }
+  const diaDoAno = Math.round((paraUTC(iso) - Date.UTC(ano, 0, 1)) / MS_POR_DIA);
+  return total + uteisAntesNoAno(ano)[diaDoAno];
+}
+
+/**
+ * Dias úteis em [inicio, fim): conta o dia da aplicação e exclui o do resgate. Usa contagens
+ * por ano em cache: os fluxos do Renda+ chegam a centenas de datas em décadas.
+ */
+export function diasUteis(inicio: string, fim: string): number {
+  if (paraUTC(fim) <= paraUTC(inicio)) return 0;
+  const anoReferencia = Number(inicio.slice(0, 4));
+  return uteisDesde(anoReferencia, fim) - uteisDesde(anoReferencia, inicio);
 }

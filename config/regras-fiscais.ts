@@ -30,6 +30,24 @@ export interface RegrasFiscais {
     /** No Tesouro Selic, só o saldo acima deste valor por CPF paga custódia. */
     isencaoSelic: number;
   };
+  /** Cupom anual dos títulos com juros semestrais, como fração do valor de face. */
+  cupomSemestralAa: { pre: number; ipca: number };
+  /** Renda+ e Educa+: parcelas mensais e tarifa própria da B3, cobrada só em saídas. */
+  rendaMensal: Record<
+    "renda" | "educa",
+    {
+      parcelas: number;
+      /** Anos entre o início das parcelas e a última. */
+      anosDePagamento: number;
+      /** Parcela mensal isenta de custódia, em salários-mínimos. */
+      isencaoSalarios: number;
+      /** Venda antes do vencimento: taxa ao ano sobre o valor resgatado, pelo tempo aplicado. */
+      vendaAntecipada: ReadonlyArray<{ ateAnos: number | null; taxaAa: number }>;
+    }
+  >;
+  /** Fração ao ano sobre a parte da parcela acima da isenção, pelo tempo de acumulação. */
+  custodiaExcedenteRendaAa: number;
+  salarioMinimo: number;
   capitalizacao: {
     diasUteisPorAno: number;
     diasCorridosPorAno: number;
@@ -69,6 +87,34 @@ export const REGRAS_FISCAIS: RegrasFiscais = {
   },
   // Tabela de tarifas de Tesouro Direto da B3, conferida em 04/11/2026.
   custodiaTesouro: { taxaAa: 0.002, isencaoSelic: 10_000 },
+  // NTN-F paga 10% a.a. e NTN-B paga 6% a.a., em duas parcelas por ano.
+  cupomSemestralAa: { pre: 0.1, ipca: 0.06 },
+  // Ofício Circular B3 014/2024-VPC: tarifas do Renda+ e do Educa+.
+  rendaMensal: {
+    renda: {
+      parcelas: 240,
+      anosDePagamento: 20,
+      isencaoSalarios: 6,
+      vendaAntecipada: [
+        { ateAnos: 10, taxaAa: 0.005 },
+        { ateAnos: 20, taxaAa: 0.002 },
+        { ateAnos: null, taxaAa: 0.001 },
+      ],
+    },
+    educa: {
+      parcelas: 60,
+      anosDePagamento: 5,
+      isencaoSalarios: 4,
+      vendaAntecipada: [
+        { ateAnos: 7, taxaAa: 0.005 },
+        { ateAnos: 14, taxaAa: 0.002 },
+        { ateAnos: null, taxaAa: 0.001 },
+      ],
+    },
+  },
+  custodiaExcedenteRendaAa: 0.001,
+  // Decreto 12.797/2025, em vigor desde 1º/1/2026.
+  salarioMinimo: 1621,
   capitalizacao: {
     diasUteisPorAno: 252,
     diasCorridosPorAno: 365,

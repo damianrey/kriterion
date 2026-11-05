@@ -1,10 +1,16 @@
 export interface TituloTesouro {
-  /** Indexador e vencimento, como "selic-2031-03-01". */
+  /** Indexador e vencimento, como "selic-2031-03-01" ou "renda-2049-12-15". */
   id: string;
-  /** Como o Tesouro Direto exibe, por exemplo "Tesouro Selic 2031". */
+  /** Como o Tesouro Direto exibe, por exemplo "Tesouro Selic 2031". No Renda+ e no Educa+, o ano
+   * é o da primeira parcela, como "Tesouro Renda+ 2030". */
   nome: string;
   indexador: "selic" | "pre" | "ipca";
-  /** Data ISO. */
+  /**
+   * Como paga: tudo no vencimento, juros semestrais, ou parcelas mensais (Renda+ e Educa+). O
+   * mesmo tipo de lib/fixed-income, repetido aqui porque o script de dados roda fora do Next.
+   */
+  fluxo: "unico" | "semestral" | "renda" | "educa";
+  /** Data ISO. No Renda+ e no Educa+, a da última parcela. */
   vencimento: string;
   /** Taxa de compra em % a.a.: prefixada, ou spread sobre a Selic ou o IPCA. */
   taxa: number;

@@ -33,6 +33,7 @@ import {
 import { exportarPdf } from "@/lib/exportar-pdf";
 import { cn } from "@/lib/utils";
 import { compararOfertas } from "@/lib/fixed-income/comparacao";
+import { fluxoEfetivo } from "@/lib/fixed-income/fluxos";
 import { aplicarProjecao, mesclarDadosMercado } from "@/lib/fixed-income/projecao";
 import type { Investidor, Oferta, Premissas } from "@/lib/fixed-income/types";
 import type { TituloTesouro } from "@/lib/tesouro/types";
@@ -363,6 +364,7 @@ export function Comparador() {
                 carenciaMeses: 0,
                 aplicacaoMinima: titulo.minimo,
                 rating: "nao_informado",
+                ...(titulo.fluxo && titulo.fluxo !== "unico" ? { fluxo: titulo.fluxo } : {}),
               },
             ],
           },
@@ -602,6 +604,7 @@ export function Comparador() {
               premissas={premissas}
               efetivas={premissasEfetivas}
               status={statusMercado}
+              mostrarReinvestimento={ofertas.some((oferta) => fluxoEfetivo(oferta) !== "unico")}
               onChange={alterarPremissas}
               onAtualizar={atualizarMercado}
             />

@@ -10,6 +10,12 @@ const PRECOS = [
   "Tesouro Prefixado;01/01/2029;30/10/2026;14,89;15,01;742,71;740,64;740,64",
   "Tesouro IPCA+;15/08/2032;30/10/2026;7,89;8,01;3083,90;3062,48;3062,48",
   "Tesouro IPCA+ com Juros Semestrais;15/05/2037;30/10/2026;7,76;7,88;4339,54;4301,02;4301,02",
+  "Tesouro Prefixado com Juros Semestrais;01/01/2037;30/10/2026;15,23;15,35;780,70;775,57;775,57",
+  "Tesouro Renda+ Aposentadoria Extra;15/12/2049;30/10/2026;7,57;7,69;2003,42;1978,47;1978,47",
+  "Tesouro Educa+;15/12/2031;30/10/2026;7,69;7,81;3947,84;3934,70;3934,70",
+  // Em fase de pagamento: não é mais vendido.
+  "Tesouro Educa+;15/12/2030;30/10/2026;7,62;7,74;3432,49;3423,09;3423,09",
+  "Tesouro IGPM+ com Juros Semestrais;01/01/2031;30/10/2026;7,80;7,92;8006,65;7962,29;7962,29",
 ].join("\n");
 
 const VENDAS = [
@@ -18,6 +24,11 @@ const VENDAS = [
   "Tesouro Prefixado;01/01/2029;28/10/2026;742;1;742",
   "Tesouro IPCA+;15/08/2032;20/10/2026;3080;1;3080",
   "Tesouro IPCA+ com Juros Semestrais;15/05/2037;29/10/2026;4300;1;4300",
+  "Tesouro Prefixado com Juros Semestrais;01/01/2037;29/10/2026;780;1;780",
+  // Nas vendas, o Renda+ tem outro nome.
+  "Tesouro RendA+;15/12/2049;29/10/2026;2000;1;2000",
+  "Tesouro Educa+;15/12/2031;29/10/2026;3940;1;3940",
+  "Tesouro IGPM+ com Juros Semestrais;01/01/2031;29/10/2026;8000;1;8000",
   // Vendido há mais de duas semanas: saiu da prateleira.
   "Tesouro Selic;01/03/2027;01/09/2026;20000;1;20000",
 ].join("\n");
@@ -28,17 +39,32 @@ describe("Tesouro Direto", () => {
 
   it("considera à venda o que foi vendido nas duas últimas semanas", () => {
     expect(ultimaVenda).toBe("2026-10-29");
-    expect(chaves.has("Tesouro Selic|2031-03-01")).toBe(true);
-    expect(chaves.has("Tesouro Selic|2027-03-01")).toBe(false);
+    expect(chaves.has("tesouro selic|2031-03-01")).toBe(true);
+    expect(chaves.has("tesouro selic|2027-03-01")).toBe(false);
   });
 
-  it("usa o dia mais recente e só os tipos sem pagamentos intermediários", () => {
+  it("usa o dia mais recente e os tipos à venda, sem o IGP-M+", () => {
     expect(dataBase).toBe("2026-10-30");
     expect(titulos.map(({ nome }) => nome)).toEqual([
       "Tesouro IPCA+ 2032",
       "Tesouro Prefixado 2029",
       "Tesouro Selic 2031",
+      "Tesouro IPCA+ com Juros Semestrais 2037",
+      "Tesouro Prefixado com Juros Semestrais 2037",
+      "Tesouro Renda+ 2030",
+      "Tesouro Educa+ 2027",
     ]);
+  });
+
+  it("classifica juros semestrais, Renda+ e Educa+", () => {
+    expect(titulos.find(({ fluxo }) => fluxo === "renda")).toMatchObject({
+      id: "renda-2049-12-15",
+      indexador: "ipca",
+      vencimento: "2049-12-15",
+      taxa: 7.57,
+    });
+    expect(titulos.find(({ fluxo, indexador }) => fluxo === "semestral" && indexador === "ipca")?.id).toBe("ipca-semestral-2037-05-15");
+    expect(titulos.find(({ id }) => id === "ipca-2032-08-15")?.fluxo).toBe("unico");
   });
 
   it("lê taxa, preço e mínimo de compra", () => {
@@ -47,9 +73,9 @@ describe("Tesouro Direto", () => {
     expect(titulos.find(({ indexador }) => indexador === "pre")?.minimo).toBe(30);
   });
 
-  it("recusa base sem algum dos três tipos", () => {
+  it("recusa base sem algum dos três tipos de pagamento único", () => {
     expect(problemaNaBaseTesouro(titulos)).toBeNull();
-    expect(problemaNaBaseTesouro(titulos.filter(({ indexador }) => indexador !== "ipca"))).toContain("ipca");
+    expect(problemaNaBaseTesouro(titulos.filter(({ id }) => id !== "ipca-2032-08-15"))).toContain("ipca");
   });
 
   it("a base gerada tem os três tipos à venda", () => {

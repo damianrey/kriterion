@@ -75,7 +75,7 @@ const LINHAS: Linha[] = [
     rotulo: "Taxa de custódia",
     grupo: "Na data de resgate",
     ajuda:
-      "Tarifa da B3 no Tesouro Direto: 0,20% ao ano sobre o saldo. No Tesouro Selic, só o que passa de R$ 10 mil paga. CDB, LCI e LCA não têm.",
+      "Tarifa da B3 no Tesouro Direto: 0,20% ao ano sobre o saldo. No Tesouro Selic, só o que passa de R$ 10 mil paga. Renda+ e Educa+ só pagam na venda antes do vencimento ou em parcelas acima da isenção. CDB, LCI e LCA não têm.",
     valor: ({ simulacao }) => simulacao.custodia,
     texto: ({ simulacao }) => formatarBRL(simulacao.custodia),
     melhor: "menor",

@@ -1,11 +1,13 @@
 import { RENDA_FIXA_BANCARIA } from "@/config/classes/renda-fixa-bancaria";
 import { REGRAS_FISCAIS, type RegrasFiscais } from "@/config/regras-fiscais";
+import { DESCRICAO_REINVESTIMENTO } from "@/config/rotulos";
 import { pontuar, resolverPesos } from "@/lib/engine/pontuacao";
 import type { Pesos } from "@/lib/engine/types";
-import { formatarBRL, formatarData, formatarMeses } from "@/lib/format";
+import { formatarBRL, formatarData, formatarMeses, formatarPercentual } from "@/lib/format";
 import { adicionarMeses, diasCorridos } from "./calendario";
 import { calcularIndicadores } from "./indicadores";
 import { gerarResumo } from "./resumo";
+import { fluxoEfetivo, inicioDasParcelas } from "./fluxos";
 import { simular, valorLiquidoEm } from "./simulacao";
 import { validarOferta } from "./validacao";
 import type {
@@ -42,6 +44,7 @@ export function calcularExposicao(ofertas: readonly Oferta[], investidor: Invest
 function montarAlertas(
   { oferta, investidor, simulacao, exposicaoInstituicao }: ContextoRendaFixa,
   dataBase: string,
+  premissas: Pick<Premissas, "reinvestimento">,
   regras: RegrasFiscais,
 ): Alerta[] {
   const alertas: Alerta[] = [];
@@ -78,6 +81,30 @@ function montarAlertas(
       severidade: "aviso",
       mensagem: `Vence em ${formatarData(simulacao.dataVencimento)}, depois do seu horizonte. Antes do vencimento, o Tesouro recompra pelo preço de mercado, que pode ficar acima ou abaixo do calculado, inclusive com perda.`,
     });
+  }
+  const fluxo = fluxoEfetivo(oferta);
+  if (fluxo === "semestral") {
+    alertas.push({
+      id: "juros_semestrais",
+      severidade: "info",
+      mensagem: `Paga juros a cada seis meses, com IR retido em cada pagamento. A simulação supõe que eles são ${DESCRICAO_REINVESTIMENTO[premissas.reinvestimento]}, como definido nas premissas.`,
+    });
+  }
+  if (fluxo === "renda" || fluxo === "educa") {
+    const { parcelas, vendaAntecipada } = regras.rendaMensal[fluxo];
+    const inicio = inicioDasParcelas(fluxo, simulacao.dataVencimento, regras);
+    alertas.push({
+      id: "parcelas_mensais",
+      severidade: "info",
+      mensagem: `Paga ${parcelas} parcelas mensais corrigidas pelo IPCA, de ${formatarData(inicio)} a ${formatarData(simulacao.dataVencimento)}. Na simulação, os pagamentos recebidos até o resgate são ${DESCRICAO_REINVESTIMENTO[premissas.reinvestimento]}.`,
+    });
+    if (simulacao.situacao === "resgate_antecipado") {
+      alertas.push({
+        id: "venda_antecipada_renda",
+        severidade: "aviso",
+        mensagem: `Vender antes do vencimento tem tarifa da B3 de até ${formatarPercentual(vendaAntecipada[0].taxaAa * 100, 2)} ao ano sobre o valor resgatado, já descontada na custódia. Levado até o fim, com parcelas até o limite de isenção, não paga custódia.`,
+      });
+    }
   }
   if (oferta.aplicacaoMinima > investidor.valor) {
     alertas.push({
@@ -185,7 +212,7 @@ export function compararOfertas({
         pesos,
         contexto,
       }),
-      alertas: montarAlertas(contexto, dataBase, regras),
+      alertas: montarAlertas(contexto, dataBase, premissas, regras),
     };
   });
 

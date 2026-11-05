@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  OPCOES_FLUXO_TESOURO,
   OPCOES_INDEXADOR,
   OPCOES_INDEXADOR_TESOURO,
   OPCOES_LIQUIDEZ,
@@ -19,8 +20,9 @@ import {
 } from "@/components/ui/dialog";
 import { indexadorDoTipo } from "@/lib/estado";
 import { adicionarMeses } from "@/lib/fixed-income/calendario";
+import { fluxoEfetivo } from "@/lib/fixed-income/fluxos";
 import { dataDeVencimento } from "@/lib/fixed-income/simulacao";
-import type { Indexador, Oferta } from "@/lib/fixed-income/types";
+import type { FluxoTesouro, Indexador, Oferta } from "@/lib/fixed-income/types";
 import { validarOferta } from "@/lib/fixed-income/validacao";
 import { CampoData, CampoNumero, CampoSelect, CampoTexto } from "./campos";
 
@@ -36,6 +38,12 @@ const ROTULO_TAXA: Record<Indexador, string> = {
   ipca: "Taxa acima do IPCA",
   selic: "Taxa acima da Selic",
 };
+
+/** Mantém a forma de pagamento só se ela existir no tipo e indexador. */
+function comFluxo(oferta: Pick<Oferta, "tipo" | "indexador" | "fluxo">): FluxoTesouro | undefined {
+  const fluxo = fluxoEfetivo(oferta);
+  return fluxo === "unico" ? undefined : fluxo;
+}
 
 const OPCOES_PRAZO = [
   { value: "meses" as const, label: "Em meses" },
@@ -89,6 +97,7 @@ function Formulario({
             atualizar({
               tipo,
               indexador: indexadorDoTipo(tipo, oferta.indexador),
+              fluxo: comFluxo({ ...oferta, tipo, indexador: indexadorDoTipo(tipo, oferta.indexador) }),
               ...(tipo === "Tesouro"
                 ? { instituicao: "Tesouro Nacional", liquidez: "diaria", carenciaMeses: 0 }
                 : {}),
@@ -99,8 +108,24 @@ function Formulario({
           rotulo="Indexador"
           valor={oferta.indexador}
           opcoes={tesouro ? OPCOES_INDEXADOR_TESOURO : OPCOES_INDEXADOR}
-          onChange={(indexador) => atualizar({ indexador })}
+          onChange={(indexador) =>
+            // Uma forma de pagamento que não existe no novo indexador volta a ser pagamento único.
+            atualizar({ indexador, fluxo: comFluxo({ ...oferta, indexador }) })
+          }
         />
+        {tesouro && (oferta.indexador === "pre" || oferta.indexador === "ipca") ? (
+          <CampoSelect
+            rotulo="Pagamentos"
+            valor={fluxoEfetivo(oferta)}
+            opcoes={OPCOES_FLUXO_TESOURO[oferta.indexador]}
+            onChange={(fluxo) => atualizar({ fluxo: fluxo === "unico" ? undefined : fluxo })}
+            ajuda={
+              oferta.fluxo === "renda" || oferta.fluxo === "educa"
+                ? "O vencimento é a data da última parcela."
+                : undefined
+            }
+          />
+        ) : null}
         <CampoNumero
           rotulo={ROTULO_TAXA[oferta.indexador]}
           sufixo={SUFIXO_TAXA[oferta.indexador]}

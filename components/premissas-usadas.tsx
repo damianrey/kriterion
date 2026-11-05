@@ -1,4 +1,5 @@
 import { REGRAS_FISCAIS } from "@/config/regras-fiscais";
+import { DESCRICAO_REINVESTIMENTO } from "@/config/rotulos";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Investidor, Premissas } from "@/lib/fixed-income/types";
 import { formatarBRL, formatarData, formatarMeses, formatarPercentual } from "@/lib/format";
@@ -22,7 +23,7 @@ export function PremissasUsadas({
   investidor: Investidor;
   dataBase: string;
 }) {
-  const { ir, fgc, capitalizacao, conferidoEm, custodiaTesouro } = REGRAS_FISCAIS;
+  const { ir, fgc, capitalizacao, conferidoEm, custodiaTesouro, rendaMensal } = REGRAS_FISCAIS;
   const faixas = ir.faixas
     .map(({ aliquota }) => formatarPercentual(aliquota * 100, 1))
     .join(" / ");
@@ -56,6 +57,14 @@ export function PremissasUsadas({
           <Item
             rotulo="Custódia do Tesouro (B3)"
             valor={`${formatarPercentual(custodiaTesouro.taxaAa * 100, 2)} a.a.; Selic isento até ${formatarBRL(custodiaTesouro.isencaoSelic)}`}
+          />
+          <Item
+            rotulo="Renda+ e Educa+ (B3)"
+            valor={`Só na venda antecipada (${formatarPercentual(rendaMensal.renda.vendaAntecipada[0].taxaAa * 100, 2)} a ${formatarPercentual(rendaMensal.renda.vendaAntecipada.at(-1)!.taxaAa * 100, 2)} a.a.) ou acima de ${rendaMensal.renda.isencaoSalarios} e ${rendaMensal.educa.isencaoSalarios} salários-mínimos por parcela`}
+          />
+          <Item
+            rotulo="Pagamentos do Tesouro antes do resgate"
+            valor={`Com IR retido, ${DESCRICAO_REINVESTIMENTO[premissas.reinvestimento]}`}
           />
           <Item rotulo="Capitalização" valor={`Dias úteis, base ${capitalizacao.diasUteisPorAno}`} />
           <Item rotulo="Regras conferidas em" valor={formatarData(conferidoEm)} />

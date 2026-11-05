@@ -12,6 +12,7 @@ import type { IdIndicadorEtf } from "@/lib/etfs/types";
 import type { IdIndicadorFii } from "@/lib/fiis/types";
 import type {
   CurvaAnual,
+  FluxoTesouro,
   IdIndicador,
   Indexador,
   Investidor,
@@ -19,6 +20,7 @@ import type {
   Premissas,
   PrazoOferta,
   Rating,
+  Reinvestimento,
   TipoLiquidez,
   TipoOferta,
 } from "@/lib/fixed-income/types";
@@ -64,6 +66,8 @@ const INDICADORES_ETFS: readonly IdIndicadorEtf[] = ["custo", "liquidez", "patri
 const MODOS_DIVISAO: readonly ModoDivisao[] = ["iguais", "nota", "manual"];
 const TIPOS: readonly TipoOferta[] = ["CDB", "LCI", "LCA", "Tesouro"];
 const INDEXADORES: readonly Indexador[] = ["pos", "pre", "ipca", "selic"];
+const FLUXOS: readonly FluxoTesouro[] = ["unico", "semestral", "renda", "educa"];
+const REINVESTIMENTOS: readonly Reinvestimento[] = ["taxa", "selic", "parado"];
 const LIQUIDEZES: readonly TipoLiquidez[] = ["diaria", "carencia", "vencimento"];
 const PERFIS: readonly Perfil[] = ["conservador", "moderado", "arrojado"];
 const RATINGS: readonly Rating[] = [
@@ -124,6 +128,10 @@ export function sanitizarOferta(bruto: unknown, indice: number): Oferta | null {
     carenciaMeses: Math.round(numero(bruto.carenciaMeses, 0, 0, 600)),
     aplicacaoMinima: numero(bruto.aplicacaoMinima, 0, 0),
     rating: opcao(bruto.rating, RATINGS, "nao_informado"),
+    // Só aparece quando o título paga antes do vencimento: links antigos continuam iguais.
+    ...(tipo === "Tesouro" && opcao(bruto.fluxo, FLUXOS, "unico") !== "unico"
+      ? { fluxo: opcao(bruto.fluxo, FLUXOS, "unico") }
+      : {}),
   };
 }
 
@@ -193,6 +201,7 @@ function sanitizarPremissas(bruto: unknown): Premissas {
     ipcaProjetado: numero(dados.ipcaProjetado, p.ipcaProjetado, -10, 100),
     ipca12Meses: numero(dados.ipca12Meses, p.ipca12Meses, -10, 100),
     projecaoAutomatica: dados.projecaoAutomatica !== false,
+    reinvestimento: opcao(dados.reinvestimento, REINVESTIMENTOS, p.reinvestimento),
     selicFimDeAno: sanitizarCurva(dados.selicFimDeAno, p.selicFimDeAno),
     ipcaAnual: sanitizarCurva(dados.ipcaAnual, p.ipcaAnual),
     origem: dados.origem === "bcb" ? "bcb" : "padrao",

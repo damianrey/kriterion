@@ -1,10 +1,12 @@
 import { REGRAS_FISCAIS, type RegrasFiscais } from "@/config/regras-fiscais";
 import { FAIXAS_REFERENCIA as F } from "@/config/faixas-referencia";
 import { adicionarMeses, diasCorridos, diasUteis } from "./calendario";
+import { fluxoEfetivo, simularFluxos } from "./fluxos";
 import { aliquotaIOF, aliquotaIR, calcularTributos, custodiaTesouro } from "./tributos";
 import type { Investidor, Oferta, Premissas, SituacaoPrazo, Simulacao } from "./types";
 
-type PremissasCalculo = Pick<Premissas, "cdiProjetado" | "ipcaProjetado">;
+type PremissasCalculo = Pick<Premissas, "cdiProjetado" | "ipcaProjetado"> &
+  Partial<Pick<Premissas, "reinvestimento">>;
 
 /** Taxa diária (fração) equivalente a uma taxa anual em %, em base 252. */
 export function taxaDiariaCDI(cdiAa: number, regras: RegrasFiscais = REGRAS_FISCAIS): number {
@@ -84,6 +86,49 @@ function resolverResgate(oferta: Oferta, horizonteMeses: number, dataBase: strin
   };
 }
 
+/**
+ * Bruto, tributos, custódia e líquido do resgate em uma data, sem considerar liquidez. Títulos
+ * do Tesouro que pagam antes do vencimento seguem os próprios fluxos.
+ */
+function resgateEm(
+  oferta: Oferta,
+  valor: number,
+  dataBase: string,
+  dataResgate: string,
+  premissas: PremissasCalculo,
+  regras: RegrasFiscais,
+) {
+  const fluxo = fluxoEfetivo(oferta);
+  if (fluxo !== "unico") {
+    return simularFluxos(
+      oferta,
+      fluxo,
+      valor,
+      dataBase,
+      dataDeVencimento(oferta, dataBase),
+      dataResgate,
+      premissas,
+      fatorBruto,
+      regras,
+    );
+  }
+  const dias = {
+    corridos: Math.max(0, diasCorridos(dataBase, dataResgate)),
+    uteis: diasUteis(dataBase, dataResgate),
+  };
+  const valorBruto = valor * fatorBruto(oferta, dias, premissas, regras);
+  const tributos = calcularTributos(valorBruto - valor, oferta.tipo, dias.corridos, regras);
+  const custodia = custodiaTesouro(oferta, valor, valorBruto, dias.corridos, regras);
+  return {
+    valorBruto,
+    valorLiquido: valor + tributos.rendimentoLiquido - custodia,
+    iof: tributos.iof,
+    ir: tributos.ir,
+    custodia,
+    aliquotaIR: tributos.aliquotaIR,
+  };
+}
+
 /** Valor líquido de resgate de uma oferta em uma data, sem considerar liquidez. */
 export function valorLiquidoEm(
   oferta: Oferta,
@@ -93,16 +138,7 @@ export function valorLiquidoEm(
   premissas: PremissasCalculo,
   regras: RegrasFiscais = REGRAS_FISCAIS,
 ): number {
-  const dias = {
-    corridos: Math.max(0, diasCorridos(dataBase, dataResgate)),
-    uteis: diasUteis(dataBase, dataResgate),
-  };
-  const bruto = valor * fatorBruto(oferta, dias, premissas, regras);
-  return (
-    valor +
-    calcularTributos(bruto - valor, oferta.tipo, dias.corridos, regras).rendimentoLiquido -
-    custodiaTesouro(oferta, valor, bruto, dias.corridos, regras)
-  );
+  return resgateEm(oferta, valor, dataBase, dataResgate, premissas, regras).valorLiquido;
 }
 
 /** Calcula bruto, tributos e métricas de rentabilidade da oferta. */
@@ -120,11 +156,14 @@ export function simular(
   const { diasUteisPorAno } = regras.capitalizacao;
   const cdi = premissas.cdiProjetado;
 
-  const valorBruto = valor * fatorBruto(oferta, { corridos, uteis }, premissas, regras);
-  const rendimentoBruto = valorBruto - valor;
-  const tributos = calcularTributos(rendimentoBruto, oferta.tipo, corridos, regras);
-  const custodia = custodiaTesouro(oferta, valor, valorBruto, corridos, regras);
-  const valorLiquido = valor + tributos.rendimentoLiquido - custodia;
+  const { valorBruto, valorLiquido, iof, ir, custodia, aliquotaIR: aliquota } = resgateEm(
+    oferta,
+    valor,
+    dataBase,
+    prazo.dataResgate,
+    premissas,
+    regras,
+  );
   const fatorLiquido = valorLiquido / valor;
 
   // CDB de 100% do CDI no mesmo prazo, usado como referência do "CDI líquido".
@@ -145,11 +184,11 @@ export function simular(
     diasUteis: uteis,
     valorInvestido: valor,
     valorBruto,
-    rendimentoBruto,
-    iof: tributos.iof,
-    ir: tributos.ir,
+    rendimentoBruto: valorBruto - valor,
+    iof,
+    ir,
     custodia,
-    aliquotaIR: tributos.aliquotaIR,
+    aliquotaIR: aliquota,
     valorLiquido,
     rentabilidadeLiquidaAa: uteis > 0 ? (fatorLiquido ** (diasUteisPorAno / uteis) - 1) * 100 : 0,
     pctCdiBruto: percentualDoCdi(fatorLiquido, uteis, cdi, regras),

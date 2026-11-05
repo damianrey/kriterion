@@ -3,9 +3,10 @@
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { OPCOES_REINVESTIMENTO } from "@/config/rotulos";
 import type { Premissas } from "@/lib/fixed-income/types";
 import { formatarData } from "@/lib/format";
-import { CampoNumero } from "./campos";
+import { CampoNumero, CampoSelect } from "./campos";
 
 export type StatusMercado = "carregando" | "ok" | "parcial" | "falha" | "ocioso";
 
@@ -24,10 +25,13 @@ export function PainelPremissas({
   premissas,
   efetivas,
   status,
+  mostrarReinvestimento,
   onChange,
   onAtualizar,
 }: {
   premissas: Premissas;
+  /** Só faz diferença com títulos que pagam antes do vencimento na comparação. */
+  mostrarReinvestimento: boolean;
   /** Premissas com a projeção já calculada para o horizonte. */
   efetivas: Premissas;
   status: StatusMercado;
@@ -95,6 +99,15 @@ export function PainelPremissas({
             ajuda="Inflação média esperada no seu horizonte, segundo o Boletim Focus. Afeta só as ofertas híbridas (IPCA +)."
           />
         </div>
+        {mostrarReinvestimento ? (
+          <CampoSelect
+            rotulo="Reinvestir pagamentos do Tesouro"
+            valor={premissas.reinvestimento}
+            opcoes={OPCOES_REINVESTIMENTO}
+            onChange={(reinvestimento) => onChange({ reinvestimento })}
+            ajuda="Destino dos juros semestrais e das parcelas do Renda+ e do Educa+ recebidos antes do resgate, já sem IR. Na taxa do título é a convenção de mercado; sem reinvestir mostra só o que o título paga."
+          />
+        ) : null}
         {!premissas.projecaoAutomatica ? (
           <Button
             variant="outline"

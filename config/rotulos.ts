@@ -1,6 +1,6 @@
 import type { Perfil } from "@/lib/engine/types";
 import { formatarData, formatarMeses, formatarNumero } from "@/lib/format";
-import type { Indexador, Oferta, Rating, TipoLiquidez, TipoOferta } from "@/lib/fixed-income/types";
+import type { FluxoTesouro, Indexador, Oferta, Reinvestimento, Rating, TipoLiquidez, TipoOferta } from "@/lib/fixed-income/types";
 
 export const OPCOES_TIPO: { value: TipoOferta; label: string }[] = [
   { value: "CDB", label: "CDB" },
@@ -20,6 +20,33 @@ export const OPCOES_INDEXADOR_TESOURO: { value: Indexador; label: string }[] = [
   { value: "pre", label: "Tesouro Prefixado (% a.a.)" },
   { value: "ipca", label: "Tesouro IPCA+ (IPCA + % a.a.)" },
 ];
+
+/** Formas de pagamento do Tesouro que existem para cada indexador. */
+export const OPCOES_FLUXO_TESOURO: Record<"pre" | "ipca", { value: FluxoTesouro; label: string }[]> = {
+  pre: [
+    { value: "unico", label: "Tudo no vencimento" },
+    { value: "semestral", label: "Juros semestrais" },
+  ],
+  ipca: [
+    { value: "unico", label: "Tudo no vencimento" },
+    { value: "semestral", label: "Juros semestrais" },
+    { value: "renda", label: "Renda+ (240 parcelas mensais)" },
+    { value: "educa", label: "Educa+ (60 parcelas mensais)" },
+  ],
+};
+
+export const OPCOES_REINVESTIMENTO: { value: Reinvestimento; label: string }[] = [
+  { value: "taxa", label: "Na taxa do próprio título" },
+  { value: "selic", label: "No Tesouro Selic" },
+  { value: "parado", label: "Sem reinvestir" },
+];
+
+/** Completa frases sobre os pagamentos recebidos antes do resgate: masculino plural. */
+export const DESCRICAO_REINVESTIMENTO: Record<Reinvestimento, string> = {
+  taxa: "reinvestidos na mesma taxa do título",
+  selic: "reinvestidos no Tesouro Selic",
+  parado: "guardados sem render até o resgate",
+};
 
 export const OPCOES_LIQUIDEZ: { value: TipoLiquidez; label: string }[] = [
   { value: "diaria", label: "Diária" },
