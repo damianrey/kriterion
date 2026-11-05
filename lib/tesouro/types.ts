@@ -1,0 +1,24 @@
+export interface TituloTesouro {
+  /** Indexador e vencimento, como "selic-2031-03-01". */
+  id: string;
+  /** Como o Tesouro Direto exibe, por exemplo "Tesouro Selic 2031". */
+  nome: string;
+  indexador: "selic" | "pre" | "ipca";
+  /** Data ISO. */
+  vencimento: string;
+  /** Taxa de compra em % a.a.: prefixada, ou spread sobre a Selic ou o IPCA. */
+  taxa: number;
+  /** Preço unitário de compra, em R$. */
+  pu: number;
+  /** Investimento mínimo estimado: 1% do preço, com piso de R$ 30. */
+  minimo: number;
+}
+
+export interface BaseTesouro {
+  geradoEm: string;
+  /** Dia das taxas, em ISO. */
+  dataBase: string;
+  /** Última venda publicada, usada para saber o que está à venda. */
+  ultimaVenda: string;
+  titulos: TituloTesouro[];
+}

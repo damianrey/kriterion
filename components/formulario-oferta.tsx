@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { OPCOES_INDEXADOR, OPCOES_LIQUIDEZ, OPCOES_RATING, OPCOES_TIPO } from "@/config/rotulos";
+import {
+  OPCOES_INDEXADOR,
+  OPCOES_INDEXADOR_TESOURO,
+  OPCOES_LIQUIDEZ,
+  OPCOES_RATING,
+  OPCOES_TIPO,
+} from "@/config/rotulos";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,17 +17,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { indexadorDoTipo } from "@/lib/estado";
 import { adicionarMeses } from "@/lib/fixed-income/calendario";
 import { dataDeVencimento } from "@/lib/fixed-income/simulacao";
 import type { Indexador, Oferta } from "@/lib/fixed-income/types";
 import { validarOferta } from "@/lib/fixed-income/validacao";
 import { CampoData, CampoNumero, CampoSelect, CampoTexto } from "./campos";
 
-const SUFIXO_TAXA: Record<Indexador, string> = { pos: "% do CDI", pre: "% a.a.", ipca: "% a.a." };
+const SUFIXO_TAXA: Record<Indexador, string> = {
+  pos: "% do CDI",
+  pre: "% a.a.",
+  ipca: "% a.a.",
+  selic: "% a.a.",
+};
 const ROTULO_TAXA: Record<Indexador, string> = {
   pos: "Taxa contratada",
   pre: "Taxa contratada",
   ipca: "Taxa acima do IPCA",
+  selic: "Taxa acima da Selic",
 };
 
 const OPCOES_PRAZO = [
@@ -44,6 +57,7 @@ function Formulario({
   const atualizar = (parcial: Partial<Oferta>) => setOferta((atual) => ({ ...atual, ...parcial }));
   const problemas = validarOferta(oferta, dataBase);
   const faltaIdentificacao = !oferta.nome.trim() || !oferta.instituicao.trim();
+  const tesouro = oferta.tipo === "Tesouro";
 
   return (
     <form
@@ -63,19 +77,28 @@ function Formulario({
         <CampoTexto
           rotulo="Instituição emissora"
           valor={oferta.instituicao}
-          placeholder="Banco X"
+          placeholder={tesouro ? "Tesouro Nacional" : "Banco X"}
           onChange={(instituicao) => atualizar({ instituicao })}
         />
         <CampoSelect
           rotulo="Tipo"
           valor={oferta.tipo}
           opcoes={OPCOES_TIPO}
-          onChange={(tipo) => atualizar({ tipo })}
+          onChange={(tipo) =>
+            // Tesouro Direto: emissor, liquidez diária e indexadores próprios.
+            atualizar({
+              tipo,
+              indexador: indexadorDoTipo(tipo, oferta.indexador),
+              ...(tipo === "Tesouro"
+                ? { instituicao: "Tesouro Nacional", liquidez: "diaria", carenciaMeses: 0 }
+                : {}),
+            })
+          }
         />
         <CampoSelect
           rotulo="Indexador"
           valor={oferta.indexador}
-          opcoes={OPCOES_INDEXADOR}
+          opcoes={tesouro ? OPCOES_INDEXADOR_TESOURO : OPCOES_INDEXADOR}
           onChange={(indexador) => atualizar({ indexador })}
         />
         <CampoNumero
@@ -85,6 +108,11 @@ function Formulario({
           min={0}
           max={1000}
           onChange={(taxa) => atualizar({ taxa })}
+          ajuda={
+            tesouro
+              ? "Taxa de compra do título no dia. Ela muda diariamente no Tesouro Direto."
+              : undefined
+          }
         />
         <CampoNumero
           rotulo="Aplicação mínima"
@@ -123,13 +151,16 @@ function Formulario({
             onChange={(data) => atualizar({ prazo: { tipo: "data", data } })}
           />
         )}
-        <CampoSelect
-          rotulo="Liquidez"
-          valor={oferta.liquidez}
-          opcoes={OPCOES_LIQUIDEZ}
-          onChange={(liquidez) => atualizar({ liquidez })}
-        />
-        {oferta.liquidez === "carencia" ? (
+        {/* O Tesouro recompra todo dia útil: não há carência nem resgate só no vencimento. */}
+        {tesouro ? null : (
+          <CampoSelect
+            rotulo="Liquidez"
+            valor={oferta.liquidez}
+            opcoes={OPCOES_LIQUIDEZ}
+            onChange={(liquidez) => atualizar({ liquidez })}
+          />
+        )}
+        {!tesouro && oferta.liquidez === "carencia" ? (
           <CampoNumero
             rotulo="Carência"
             sufixo="meses"
@@ -141,13 +172,15 @@ function Formulario({
             ajuda="Período em que não é possível resgatar. Depois dele, a oferta é tratada como resgatável."
           />
         ) : null}
-        <CampoSelect
-          rotulo="Rating do emissor"
-          valor={oferta.rating}
-          opcoes={OPCOES_RATING}
-          onChange={(rating) => atualizar({ rating })}
-          ajuda="Opcional. Nota de uma agência de risco para o emissor."
-        />
+        {tesouro ? null : (
+          <CampoSelect
+            rotulo="Rating do emissor"
+            valor={oferta.rating}
+            opcoes={OPCOES_RATING}
+            onChange={(rating) => atualizar({ rating })}
+            ajuda="Opcional. Nota de uma agência de risco para o emissor."
+          />
+        )}
       </div>
 
       {problemas.length > 0 ? (

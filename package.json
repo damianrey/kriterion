@@ -17,7 +17,8 @@
     "dados:acoes-eua": "node --experimental-strip-types --no-warnings scripts/atualizar-acoes-eua.mjs",
     "dados:etfs": "node --experimental-strip-types --no-warnings scripts/atualizar-etfs.mjs",
     "dados:etfs-eua": "node --experimental-strip-types --no-warnings scripts/atualizar-etfs-eua.mjs",
-    "dados:fiis": "node --experimental-strip-types --no-warnings scripts/atualizar-fiis.mjs"
+    "dados:fiis": "node --experimental-strip-types --no-warnings scripts/atualizar-fiis.mjs",
+    "dados:tesouro": "node --experimental-strip-types --no-warnings scripts/atualizar-tesouro.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

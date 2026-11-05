@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { Copy, Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Copy, Download, Landmark, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { PREFIXO_POPULAR, REFERENCIA_POPULARES } from "@/config/ofertas-populares";
 import { descreverLiquidez, descreverPrazo, descreverTaxa } from "@/config/rotulos";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +36,7 @@ export function ListaOfertas({
   dataBase,
   mensagem,
   onAdicionar,
+  onAdicionarTesouro,
   onEditar,
   onDuplicar,
   onRemover,
@@ -48,6 +49,7 @@ export function ListaOfertas({
   dataBase: string;
   mensagem: string | null;
   onAdicionar: () => void;
+  onAdicionarTesouro: () => void;
   onEditar: (oferta: Oferta) => void;
   onDuplicar: (oferta: Oferta) => void;
   onRemover: (id: string) => void;
@@ -75,6 +77,9 @@ export function ListaOfertas({
           </Button>
           <Button variant="ghost" size="sm" disabled={ofertas.length === 0} onClick={onExportar}>
             <Download /> Exportar
+          </Button>
+          <Button variant="outline" size="sm" disabled={cheia} onClick={onAdicionarTesouro}>
+            <Landmark /> Tesouro
           </Button>
           <Button size="sm" disabled={cheia} onClick={onAdicionar}>
             <Plus /> Adicionar
@@ -119,7 +124,9 @@ export function ListaOfertas({
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <MarcaSerie cor={oferta.cor} />
                       <span className="min-w-0 text-sm font-medium wrap-anywhere">{oferta.nome}</span>
-                      <Badge variant="secondary">{oferta.tipo}</Badge>
+                      <Badge variant="secondary">
+                        {oferta.tipo === "Tesouro" ? "Tesouro Direto" : oferta.tipo}
+                      </Badge>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {oferta.instituicao} · {descreverTaxa(oferta)} · {descreverPrazo(oferta)} ·{" "}

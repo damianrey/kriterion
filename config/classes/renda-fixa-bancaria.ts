@@ -60,7 +60,9 @@ export const RENDA_FIXA_BANCARIA: ConfiguracaoClasse<ContextoRendaFixa, IdIndica
     {
       id: "fgc_sem_rating_bom",
       ativa: ({ exposicaoInstituicao, oferta }) =>
-        exposicaoInstituicao > LIMITE_FGC && !F.seguranca.ratingsBons.includes(oferta.rating),
+        oferta.tipo !== "Tesouro" &&
+        exposicaoInstituicao > LIMITE_FGC &&
+        !F.seguranca.ratingsBons.includes(oferta.rating),
       mensagem: ({ exposicaoInstituicao, oferta }) =>
         `${formatarBRL(exposicaoInstituicao)} em ${oferta.instituicao} excede a cobertura do FGC, e o emissor não tem rating bom.`,
     },

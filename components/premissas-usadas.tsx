@@ -22,7 +22,7 @@ export function PremissasUsadas({
   investidor: Investidor;
   dataBase: string;
 }) {
-  const { ir, fgc, capitalizacao, conferidoEm } = REGRAS_FISCAIS;
+  const { ir, fgc, capitalizacao, conferidoEm, custodiaTesouro } = REGRAS_FISCAIS;
   const faixas = ir.faixas
     .map(({ aliquota }) => formatarPercentual(aliquota * 100, 1))
     .join(" / ");
@@ -53,6 +53,10 @@ export function PremissasUsadas({
           <Item rotulo="LCI e LCA" valor="Isentas de IR para pessoa física" />
           <Item rotulo="IOF" valor={`Regressivo até ${ROTULO_IOF} dias`} />
           <Item rotulo="FGC por CPF e instituição" valor={formatarBRL(fgc.limitePorInstituicao)} />
+          <Item
+            rotulo="Custódia do Tesouro (B3)"
+            valor={`${formatarPercentual(custodiaTesouro.taxaAa * 100, 2)} a.a.; Selic isento até ${formatarBRL(custodiaTesouro.isencaoSelic)}`}
+          />
           <Item rotulo="Capitalização" valor={`Dias úteis, base ${capitalizacao.diasUteisPorAno}`} />
           <Item rotulo="Regras conferidas em" valor={formatarData(conferidoEm)} />
         </dl>

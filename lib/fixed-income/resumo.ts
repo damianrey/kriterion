@@ -1,9 +1,11 @@
 import { formatarMeses, formatarNumero, formatarPercentual } from "@/lib/format";
 import type { Oferta, ResultadoOferta, TipoOferta } from "./types";
 
-const ARTIGO: Record<TipoOferta, string> = { CDB: "O", LCI: "A", LCA: "A" };
+const ARTIGO: Record<TipoOferta, string> = { CDB: "O", LCI: "A", LCA: "A", Tesouro: "O" };
 
-function denominacao({ tipo, instituicao }: Oferta): string {
+function denominacao({ tipo, instituicao, nome }: Oferta): string {
+  // O nome do título já diz tudo: "Tesouro Selic 2031".
+  if (tipo === "Tesouro") return nome;
   // "da XP" ou "do Nubank" dependem de gênero, que o nome não revela: "LCA XP" serve a todos.
   return /^banco\b/i.test(instituicao) ? `${tipo} do ${instituicao}` : `${tipo} ${instituicao}`;
 }
@@ -23,7 +25,13 @@ function fraseRentabilidade({ oferta, simulacao }: ResultadoOferta): string {
     oferta.tipo === "CDB"
       ? `${inicio} tem a maior rentabilidade líquida, equivalente a ${equivalente} antes dos impostos`
       : `${inicio} rende o equivalente a um CDB de ${equivalente} e é a melhor opção líquida`;
-  const restricao = restricaoDeResgate(oferta);
+  const restricao =
+    restricaoDeResgate(oferta) ??
+    (oferta.tipo === "Tesouro" &&
+    oferta.indexador !== "selic" &&
+    simulacao.situacao === "resgate_antecipado"
+      ? "o valor no seu horizonte depende do preço de mercado na venda"
+      : null);
   return restricao ? `${principal}, mas ${restricao}.` : `${principal}.`;
 }
 

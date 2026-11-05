@@ -62,8 +62,8 @@ const INDICADORES_FIIS: readonly IdIndicadorFii[] = [
 const MERCADOS_ETFS: readonly MercadoDeEtfs[] = ["br", "eua"];
 const INDICADORES_ETFS: readonly IdIndicadorEtf[] = ["custo", "liquidez", "patrimonio"];
 const MODOS_DIVISAO: readonly ModoDivisao[] = ["iguais", "nota", "manual"];
-const TIPOS: readonly TipoOferta[] = ["CDB", "LCI", "LCA"];
-const INDEXADORES: readonly Indexador[] = ["pos", "pre", "ipca"];
+const TIPOS: readonly TipoOferta[] = ["CDB", "LCI", "LCA", "Tesouro"];
+const INDEXADORES: readonly Indexador[] = ["pos", "pre", "ipca", "selic"];
 const LIQUIDEZES: readonly TipoLiquidez[] = ["diaria", "carencia", "vencimento"];
 const PERFIS: readonly Perfil[] = ["conservador", "moderado", "arrojado"];
 const RATINGS: readonly Rating[] = [
@@ -108,13 +108,16 @@ function sanitizarPrazo(bruto: unknown): PrazoOferta {
 export function sanitizarOferta(bruto: unknown, indice: number): Oferta | null {
   if (!ehObjeto(bruto)) return null;
   if (typeof bruto.nome !== "string" || typeof bruto.instituicao !== "string") return null;
+  const tipo = opcao(bruto.tipo, TIPOS, "CDB");
+  const indexador = opcao(bruto.indexador, INDEXADORES, "pos");
   return {
     id: typeof bruto.id === "string" && bruto.id ? bruto.id.slice(0, 64) : novoId(),
     cor: Math.round(numero(bruto.cor, indice, 0, MAX_OFERTAS - 1)),
     nome: bruto.nome.slice(0, 80),
     instituicao: bruto.instituicao.slice(0, 80),
-    tipo: opcao(bruto.tipo, TIPOS, "CDB"),
-    indexador: opcao(bruto.indexador, INDEXADORES, "pos"),
+    tipo,
+    // Selic só no Tesouro, e o Tesouro não tem título em % do CDI.
+    indexador: indexadorDoTipo(tipo, indexador),
     taxa: numero(bruto.taxa, 100, 0, 1000),
     prazo: sanitizarPrazo(bruto.prazo),
     liquidez: opcao(bruto.liquidez, LIQUIDEZES, "vencimento"),
@@ -122,6 +125,12 @@ export function sanitizarOferta(bruto: unknown, indice: number): Oferta | null {
     aplicacaoMinima: numero(bruto.aplicacaoMinima, 0, 0),
     rating: opcao(bruto.rating, RATINGS, "nao_informado"),
   };
+}
+
+/** Ajusta o indexador ao tipo: Selic só existe no Tesouro, e % do CDI só nos bancos. */
+export function indexadorDoTipo(tipo: TipoOferta, indexador: Indexador): Indexador {
+  if (tipo === "Tesouro") return indexador === "pos" ? "selic" : indexador;
+  return indexador === "selic" ? "pos" : indexador;
 }
 
 export function novoId(): string {

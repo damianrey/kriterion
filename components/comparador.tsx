@@ -34,6 +34,7 @@ import { exportarPdf } from "@/lib/exportar-pdf";
 import { compararOfertas } from "@/lib/fixed-income/comparacao";
 import { aplicarProjecao, mesclarDadosMercado } from "@/lib/fixed-income/projecao";
 import type { Investidor, Oferta, Premissas } from "@/lib/fixed-income/types";
+import type { TituloTesouro } from "@/lib/tesouro/types";
 import { AbaAcoes } from "./aba-acoes";
 import { AvisoInstalacao, AvisoSemConexao } from "./app-instalavel";
 import { AbaEtfs } from "./aba-etfs";
@@ -45,6 +46,7 @@ import {
   ID_PAINEL_PARAMETROS,
 } from "./barra-navegacao";
 import { CardsResultado } from "./cards-resultado";
+import { EscolherTesouro } from "./escolher-tesouro";
 import { DialogoOferta } from "./formulario-oferta";
 import { GuiaInicial, type RespostasGuia } from "./guia-inicial";
 import { Graficos } from "./graficos";
@@ -177,6 +179,7 @@ export function Comparador() {
   const [linkCopiado, setLinkCopiado] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [painelAberto, setPainelAberto] = useState(false);
+  const [escolhendoTesouro, setEscolhendoTesouro] = useState(false);
   const [guiaAberto, setGuiaAberto] = useState(inicial.primeiraVisita);
   const areaResultado = useRef<HTMLDivElement>(null);
 
@@ -285,6 +288,35 @@ export function Comparador() {
       };
     });
     setEmEdicao(null);
+  };
+
+  /** O título entra com a taxa de compra do dia da base, como qualquer outra oferta editável. */
+  const adicionarTesouro = (titulo: TituloTesouro) => {
+    setEstado((atual) =>
+      atual.ofertas.length >= MAX_OFERTAS
+        ? atual
+        : {
+            ...atual,
+            ofertas: [
+              ...atual.ofertas,
+              {
+                id: novoId(),
+                cor: proximaCor(atual.ofertas),
+                nome: titulo.nome,
+                instituicao: "Tesouro Nacional",
+                tipo: "Tesouro",
+                indexador: titulo.indexador,
+                taxa: titulo.taxa,
+                prazo: { tipo: "data", data: titulo.vencimento },
+                liquidez: "diaria",
+                carenciaMeses: 0,
+                aplicacaoMinima: titulo.minimo,
+                rating: "nao_informado",
+              },
+            ],
+          },
+    );
+    setEscolhendoTesouro(false);
   };
 
   const duplicarOferta = (oferta: Oferta) =>
@@ -524,6 +556,7 @@ export function Comparador() {
             dataBase={dataBase}
             mensagem={mensagemOfertas}
             onAdicionar={() => setEmEdicao(ofertaEmBranco(ofertas))}
+            onAdicionarTesouro={() => setEscolhendoTesouro(true)}
             onEditar={setEmEdicao}
             onDuplicar={duplicarOferta}
             onRemover={(id) =>
@@ -597,6 +630,12 @@ export function Comparador() {
         aberto={guiaAberto}
         onConcluir={concluirGuia}
         onFechar={() => setGuiaAberto(false)}
+      />
+
+      <EscolherTesouro
+        aberto={escolhendoTesouro}
+        onEscolher={adicionarTesouro}
+        onFechar={() => setEscolhendoTesouro(false)}
       />
 
       <DialogoOferta

@@ -34,6 +34,8 @@ export function notaSeguranca(
   exposicao: number,
   regras: RegrasFiscais = REGRAS_FISCAIS,
 ): number {
+  // Risco do Tesouro Nacional: a referência de menor risco de crédito no país.
+  if (oferta.tipo === "Tesouro") return 100;
   const { pesoFgc, pesoRating, notaRating } = F.seguranca;
   return coberturaFgc(oferta, exposicao, regras) * 100 * pesoFgc + notaRating[oferta.rating] * pesoRating;
 }
@@ -90,7 +92,10 @@ export function calcularIndicadores(
     {
       id: "seguranca",
       valor: notaSeguranca(oferta, exposicaoInstituicao, regras),
-      valorTexto: `FGC ${formatarPercentual(cobertura * 100, 0)}, rating ${ROTULO_RATING[oferta.rating]}`,
+      valorTexto:
+        oferta.tipo === "Tesouro"
+          ? "Tesouro Nacional, sem FGC"
+          : `FGC ${formatarPercentual(cobertura * 100, 0)}, rating ${ROTULO_RATING[oferta.rating]}`,
     },
     { id: "liquidez", valor: notaLiquidez(oferta), valorTexto: descreverLiquidez(oferta) },
     {

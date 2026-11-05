@@ -1,7 +1,9 @@
 import type { Perfil, ResultadoPontuacao, Pesos } from "@/lib/engine/types";
 
-export type TipoOferta = "CDB" | "LCI" | "LCA";
-export type Indexador = "pos" | "pre" | "ipca";
+/** "Tesouro" é o Tesouro Direto: título público, sem FGC e com custódia da B3. */
+export type TipoOferta = "CDB" | "LCI" | "LCA" | "Tesouro";
+/** "selic" só existe no Tesouro Selic: a taxa é o acréscimo sobre a Selic. */
+export type Indexador = "pos" | "pre" | "ipca" | "selic";
 export type TipoLiquidez = "diaria" | "carencia" | "vencimento";
 export type Rating =
   | "AAA"
@@ -28,7 +30,7 @@ export interface Oferta {
   instituicao: string;
   tipo: TipoOferta;
   indexador: Indexador;
-  /** % do CDI (pós), % a.a. (pré) ou spread sobre o IPCA em % a.a. (híbrido). */
+  /** % do CDI (pós), % a.a. (pré), spread sobre o IPCA (híbrido) ou sobre a Selic, em % a.a. */
   taxa: number;
   prazo: PrazoOferta;
   liquidez: TipoLiquidez;
@@ -100,6 +102,8 @@ export interface Simulacao {
   rendimentoBruto: number;
   iof: number;
   ir: number;
+  /** Taxa de custódia da B3 no período. Só no Tesouro Direto; zero nas demais. */
+  custodia: number;
   aliquotaIR: number;
   valorLiquido: number;
   /** Taxa líquida anualizada (base 252), em %. */

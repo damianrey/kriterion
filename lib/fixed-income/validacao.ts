@@ -13,7 +13,10 @@ export function validarOferta(
   const problemas: string[] = [];
   if (!oferta.nome.trim()) problemas.push("Informe um nome para a oferta.");
   if (!oferta.instituicao.trim()) problemas.push("Informe a instituição emissora.");
-  if (oferta.taxa <= 0) problemas.push("A taxa precisa ser maior que zero.");
+  // No Tesouro Selic, a taxa é um acréscimo sobre a Selic e pode ser zero.
+  if (oferta.indexador === "selic" ? oferta.taxa < 0 : oferta.taxa <= 0) {
+    problemas.push("A taxa precisa ser maior que zero.");
+  }
 
   const vencimento = dataDeVencimento(oferta, dataBase);
   const prazoDias = diasCorridos(dataBase, vencimento);

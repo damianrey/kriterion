@@ -1,7 +1,7 @@
 import { REGRAS_FISCAIS, type RegrasFiscais } from "@/config/regras-fiscais";
 import { FAIXAS_REFERENCIA as F } from "@/config/faixas-referencia";
 import { adicionarMeses, diasCorridos, diasUteis } from "./calendario";
-import { aliquotaIOF, aliquotaIR, calcularTributos } from "./tributos";
+import { aliquotaIOF, aliquotaIR, calcularTributos, custodiaTesouro } from "./tributos";
 import type { Investidor, Oferta, Premissas, SituacaoPrazo, Simulacao } from "./types";
 
 type PremissasCalculo = Pick<Premissas, "cdiProjetado" | "ipcaProjetado">;
@@ -27,6 +27,12 @@ export function fatorBruto(
       return prefixado === "du252"
         ? (1 + taxa) ** (dias.uteis / diasUteisPorAno)
         : (1 + taxa) ** (dias.corridos / diasCorridosPorAno);
+    case "selic":
+      // O Tesouro Selic rende a Selic efetiva, que anda praticamente junto com o CDI.
+      return (
+        (1 + taxaDiariaCDI(premissas.cdiProjetado, regras)) ** dias.uteis *
+        (1 + taxa) ** (dias.uteis / diasUteisPorAno)
+      );
     case "ipca":
       return (
         (1 + premissas.ipcaProjetado / 100) ** (dias.corridos / diasCorridosPorAno) *
@@ -92,7 +98,11 @@ export function valorLiquidoEm(
     uteis: diasUteis(dataBase, dataResgate),
   };
   const bruto = valor * fatorBruto(oferta, dias, premissas, regras);
-  return valor + calcularTributos(bruto - valor, oferta.tipo, dias.corridos, regras).rendimentoLiquido;
+  return (
+    valor +
+    calcularTributos(bruto - valor, oferta.tipo, dias.corridos, regras).rendimentoLiquido -
+    custodiaTesouro(oferta, valor, bruto, dias.corridos, regras)
+  );
 }
 
 /** Calcula bruto, tributos e métricas de rentabilidade da oferta. */
@@ -113,7 +123,8 @@ export function simular(
   const valorBruto = valor * fatorBruto(oferta, { corridos, uteis }, premissas, regras);
   const rendimentoBruto = valorBruto - valor;
   const tributos = calcularTributos(rendimentoBruto, oferta.tipo, corridos, regras);
-  const valorLiquido = valor + tributos.rendimentoLiquido;
+  const custodia = custodiaTesouro(oferta, valor, valorBruto, corridos, regras);
+  const valorLiquido = valor + tributos.rendimentoLiquido - custodia;
   const fatorLiquido = valorLiquido / valor;
 
   // CDB de 100% do CDI no mesmo prazo, usado como referência do "CDI líquido".
@@ -137,6 +148,7 @@ export function simular(
     rendimentoBruto,
     iof: tributos.iof,
     ir: tributos.ir,
+    custodia,
     aliquotaIR: tributos.aliquotaIR,
     valorLiquido,
     rentabilidadeLiquidaAa: uteis > 0 ? (fatorLiquido ** (diasUteisPorAno / uteis) - 1) * 100 : 0,

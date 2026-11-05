@@ -176,3 +176,68 @@ describe("resumo", () => {
     expect(texto).not.toMatch(/\b(compre|invista|recomend)/);
   });
 });
+
+describe("Tesouro Direto", () => {
+  const tesouro = (parcial: Partial<Oferta>): Oferta => ({
+    id: "t",
+    cor: 1,
+    nome: "Tesouro Selic 2031",
+    instituicao: "Tesouro Nacional",
+    tipo: "Tesouro",
+    indexador: "selic",
+    taxa: 0,
+    prazo: { tipo: "data", data: "2031-03-01" },
+    liquidez: "diaria",
+    carenciaMeses: 0,
+    aplicacaoMinima: 200,
+    rating: "nao_informado",
+    ...parcial,
+  });
+  const cdb100 = { ...DIARIA, id: "cdb", taxa: 100, prazo: { tipo: "data" as const, data: "2031-03-01" } };
+  const resultado = (ofertas: Oferta[], investidor: Partial<Investidor> = {}) =>
+    comparar(ofertas, investidor).resultados;
+
+  it("Selic sem acréscimo e até R$ 10 mil rende o mesmo que um CDB de 100% do CDI", () => {
+    // R$ 8 mil por 12 meses: o saldo médio fica abaixo da isenção de R$ 10 mil.
+    const [selic, cdb] = resultado([tesouro({}), cdb100], { valor: 8_000, horizonteMeses: 12 });
+    expect(selic.simulacao.custodia).toBe(0);
+    expect(selic.simulacao.valorLiquido).toBeCloseTo(cdb.simulacao.valorLiquido, 6);
+  });
+
+  it("cobra custódia só sobre o que passa da isenção no Selic, e sobre tudo nos demais", () => {
+    const [selic, pre] = resultado(
+      [tesouro({}), tesouro({ id: "p", indexador: "pre", taxa: 14, nome: "Tesouro Prefixado 2032" })],
+      { valor: 50_000, horizonteMeses: 12 },
+    );
+    const anoDeCustodia = (simulacao: typeof selic.simulacao, isencao: number) =>
+      ((simulacao.valorInvestido + simulacao.valorBruto) / 2 - isencao) * 0.002 * (simulacao.diasCorridos / 365);
+    expect(selic.simulacao.custodia).toBeCloseTo(anoDeCustodia(selic.simulacao, 10_000), 6);
+    expect(pre.simulacao.custodia).toBeCloseTo(anoDeCustodia(pre.simulacao, 0), 6);
+    expect(selic.simulacao.valorLiquido).toBeCloseTo(
+      selic.simulacao.valorBruto - selic.simulacao.ir - selic.simulacao.iof - selic.simulacao.custodia,
+      6,
+    );
+  });
+
+  it("tem segurança máxima sem FGC e não recebe alerta de FGC em valores altos", () => {
+    const [selic] = resultado([tesouro({}), cdb100], { valor: 2_000_000 });
+    const seguranca = selic.pontuacao.contribuicoes.find(({ id }) => id === "seguranca")!;
+    expect(seguranca.valor).toBe(100);
+    expect(seguranca.valorTexto).toContain("sem FGC");
+    expect(selic.alertas.map(({ id }) => id)).not.toContain("fgc_excedido");
+    expect(selic.pontuacao.redFlags).toEqual([]);
+  });
+
+  it("avisa da marcação a mercado quando o prefixado vence depois do horizonte", () => {
+    const pre = tesouro({ id: "p", indexador: "pre", taxa: 14, nome: "Tesouro Prefixado 2032" });
+    const [comResgate] = resultado([pre, cdb100], { horizonteMeses: 12 });
+    expect(comResgate.alertas.map(({ id }) => id)).toContain("marcacao_a_mercado");
+    const [selic] = resultado([tesouro({}), cdb100], { horizonteMeses: 12 });
+    expect(selic.alertas.map(({ id }) => id)).not.toContain("marcacao_a_mercado");
+  });
+
+  it("aceita Selic sem acréscimo, mas não taxa negativa", () => {
+    expect(validarOferta(tesouro({ taxa: 0 }), DATA_BASE)).toEqual([]);
+    expect(validarOferta(tesouro({ taxa: -0.1 }), DATA_BASE)).toContain("A taxa precisa ser maior que zero.");
+  });
+});

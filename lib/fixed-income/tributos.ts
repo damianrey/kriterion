@@ -1,5 +1,5 @@
 import { REGRAS_FISCAIS, type RegrasFiscais } from "@/config/regras-fiscais";
-import type { TipoOferta } from "./types";
+import type { Oferta, TipoOferta } from "./types";
 
 /** Alíquota de IR (fração) para o prazo em dias corridos. */
 export function aliquotaIR(
@@ -46,4 +46,23 @@ export function calcularTributos(
   const iof = rendimentoBruto * aliquotaIOF(tipo, dias, regras);
   const ir = (rendimentoBruto - iof) * aliquota;
   return { iof, ir, aliquotaIR: aliquota, rendimentoLiquido: rendimentoBruto - iof - ir };
+}
+
+/**
+ * Taxa de custódia da B3 no Tesouro Direto, proporcional aos dias, sobre o saldo médio do
+ * período. No Tesouro Selic, só o saldo acima da isenção paga. Simplificação conservadora: a
+ * custódia não é descontada da base do IR, o que deixa o líquido um pouco abaixo do real.
+ */
+export function custodiaTesouro(
+  oferta: Pick<Oferta, "tipo" | "indexador">,
+  valorInicial: number,
+  valorBruto: number,
+  dias: number,
+  regras: RegrasFiscais = REGRAS_FISCAIS,
+): number {
+  if (oferta.tipo !== "Tesouro" || dias <= 0) return 0;
+  const { taxaAa, isencaoSelic } = regras.custodiaTesouro;
+  const saldoMedio = (valorInicial + valorBruto) / 2;
+  const base = oferta.indexador === "selic" ? Math.max(0, saldoMedio - isencaoSelic) : saldoMedio;
+  return base * taxaAa * (dias / regras.capitalizacao.diasCorridosPorAno);
 }

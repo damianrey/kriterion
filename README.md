@@ -4,7 +4,7 @@ Comparador de investimentos.
 
 Aplicação web em português que compara de 2 a 5 opções lado a lado, com uma nota de 0 a 100 explicada indicador por indicador e uma classificação: **Destaque**, **Neutro** ou **Atenção**.
 
-- **Renda fixa (CDB, LCI e LCA):** mostra a rentabilidade **líquida** de cada oferta.
+- **Renda fixa (CDB, LCI, LCA e Tesouro Direto):** mostra a rentabilidade **líquida** de cada oferta. Os títulos do Tesouro à venda entram com a taxa do dia. Veja [Tesouro Direto](#tesouro-direto).
 - **Ações do Brasil e dos EUA:** usa balanços e preços reais, sem projetar retorno. Veja [Metodologia de ações](#metodologia-de-ações).
 - **FIIs:** usa os informes mensais da CVM e as cotações da B3. Veja [Metodologia de FIIs](#metodologia-de-fiis).
 - **ETFs da B3 e dos EUA:** compara custo, tamanho e liquidez. Veja [Metodologia de ETFs da B3](#metodologia-de-etfs-da-b3).
@@ -37,6 +37,7 @@ Abra <http://localhost:3000>. Outros comandos:
 | `npm run dados:acoes-eua` | Atualiza `data/acoes-eua.json` com SEC e Banco Central (cerca de 10 minutos) |
 | `npm run dados:etfs` | Atualiza `data/etfs.json` com B3, CVM e a tabela de taxas |
 | `npm run dados:fiis` | Atualiza `data/fiis.json` com B3 e informes mensais da CVM |
+| `npm run dados:tesouro` | Atualiza `data/tesouro.json` com taxas e vendas do Tesouro Direto (Tesouro Transparente) |
 | `npm run dados:etfs-eua` | Atualiza `data/etfs-eua.json` com SEC e Banco Central (baixa cerca de 900 MB) |
 
 **Preços de ações mais recentes (opcional):** copie `.env.example` para `.env.local` e cole um token gratuito da [brapi](https://brapi.dev). O token fica só no servidor. Sem ele, PETR4, VALE3, ITUB4 e MGLU3 usam a brapi, e as demais ações usam o último fechamento da B3.
@@ -96,7 +97,7 @@ O site pode ser instalado como app, sem loja de aplicativos. No iPhone, abra no 
 | Workflow | Quando roda | O que faz |
 | --- | --- | --- |
 | `verificar.yml` | A cada push na `main` e em pull requests | Tipos, lint, testes e build |
-| `atualizar-acoes.yml` | De terça a sábado, 6h17 | Ações, ETFs e FIIs da B3 |
+| `atualizar-acoes.yml` | De terça a sábado, 6h17 | Ações, ETFs e FIIs da B3, e Tesouro Direto |
 | `atualizar-acoes-eua.yml` | Terças e sextas, 7h47 | Ações dos EUA |
 | `atualizar-etfs-eua.yml` | Quartas, 8h17 | ETFs dos EUA |
 
@@ -107,6 +108,7 @@ Se uma fonte falhar ou a base vier incompleta, o workflow para antes de publicar
 | Fonte | Uso | Condições |
 | --- | --- | --- |
 | Banco Central (SGS e Focus) | CDI, Selic, IPCA, projeções e PTAX | Dados abertos |
+| Tesouro Transparente | Taxas, preços e vendas do Tesouro Direto | Licença ODbL, como a CVM |
 | CVM (dados abertos) | Balanços de empresas, cadastro de fundos e informes de FIIs | Licença ODbL: exige citar a fonte, e bases derivadas publicadas devem seguir a mesma licença |
 | B3 (arquivo de cotações históricas) | Preços e volume de ações, FIIs e ETFs | Termos de uso da B3 ainda não conferidos para redistribuição |
 | SEC (EDGAR e conjuntos de dados) | Balanços, preços, taxas e patrimônio dos EUA | Domínio público, com limite de 10 consultas por segundo e contato obrigatório |
@@ -379,6 +381,18 @@ Na aba **ETFs**, o seletor **EUA** compara 55 ETFs grandes, sem alavancagem, inc
 
 **Atualização automática:** `.github/workflows/atualizar-etfs-eua.yml` roda às quartas, com o mesmo segredo `SEC_USER_AGENT` das ações dos EUA.
 
+## Tesouro Direto
+
+Os títulos entram na aba Renda fixa pelo botão **Tesouro**, ao lado de "Adicionar", e são comparados com CDB, LCI e LCA no mesmo ranking.
+
+- **Fonte:** taxas e preços de compra do conjunto "Taxas dos Títulos Ofertados pelo Tesouro Direto", e vendas do conjunto "Vendas do Tesouro Direto", ambos do [Tesouro Transparente](https://www.tesourotransparente.gov.br/ckan/dataset), sob a licença ODbL. O arquivo de taxas traz também títulos que não estão mais à venda: só entram os vendidos nas duas semanas anteriores à última venda publicada. Os arquivos não saem todo dia, e a janela mostra a data das taxas.
+- **Títulos:** Tesouro Selic, Prefixado e IPCA+. Títulos com juros semestrais, Renda+ e Educa+ ficam de fora porque pagam em parcelas, e o reinvestimento delas não é projetado.
+- **Rendimento:** o Tesouro Selic rende a Selic efetiva, que anda praticamente junto com o CDI; por isso usa o CDI projetado, mais a taxa do título. Prefixado e IPCA+ usam as mesmas contas de CDB prefixado e IPCA+. Conferido com os preços oficiais: o preço calculado dos prefixados difere em cerca de 0,05%, um dia útil de diferença na contagem.
+- **Impostos e custos:** IR regressivo e IOF iguais aos do CDB. Custódia da B3 de 0,20% ao ano sobre o saldo médio do período; no Tesouro Selic, só o que passa de R$ 10 mil paga. Simplificação conservadora: a custódia não é descontada da base do IR.
+- **Nota:** segurança máxima, pelo risco do Tesouro Nacional, sem FGC. Liquidez diária, porque o Tesouro recompra todo dia útil.
+- **Marcação a mercado:** no Prefixado e no IPCA+ que vencem depois do horizonte, o resgate segue o preço de mercado. A simulação usa a taxa contratada, e um aviso explica que o valor real pode ser maior ou menor, inclusive com perda.
+- **Aplicação mínima:** estimada em 1% do preço do título, com mínimo de R$ 30.
+
 ## Regras fiscais vigentes
 
 Conferidas em 30/10/2026 em `config/regras-fiscais.ts`. Confirme com fontes oficiais antes de confiar nelas para uma decisão, pois podem mudar:
@@ -386,6 +400,7 @@ Conferidas em 30/10/2026 em `config/regras-fiscais.ts`. Confirme com fontes ofic
 - **IR regressivo:** 22,5%, 20%, 17,5% e 15%, nas faixas de até 180, 360, 720 e acima de 720 dias.
 - **LCI e LCA:** isentas para pessoa física. A proposta de 5% da MP 1.303/2025 perdeu a validade.
 - **Prazo mínimo de LCI e LCA:** 6 meses (Resolução CMN 5.215/2025). Com correção por índice de preços: 36 meses para LCI e 12 meses para LCA.
+- **Custódia do Tesouro Direto:** 0,20% ao ano, cobrada pela B3. No Tesouro Selic, isenta até R$ 10 mil por CPF, com cobrança só sobre o excedente. Conferida em 04/11/2026; as fontes divergem sobre detalhes da cobrança, e a ferramenta segue a tabela da B3.
 - **FGC:** R$ 250 mil por CPF e instituição, com teto de R$ 1 milhão a cada 4 anos. O teto global não é verificado pela ferramenta. Há proposta de aumento em tramitação (PLP 135/2026), cujo andamento não foi confirmado.
 
 ## Limitações da renda fixa
@@ -395,4 +410,4 @@ Conferidas em 30/10/2026 em `config/regras-fiscais.ts`. Confirme com fontes ofic
 - Resgates antecipados consideram a curva contratada, sem marcação a mercado nem deságio.
 - Feriados municipais e estaduais não são considerados.
 - O limite do FGC usa o valor aplicado, sem somar os rendimentos.
-- As taxas são digitadas à mão, pois não há API pública de taxas bancárias.
+- As taxas de CDB, LCI e LCA são digitadas à mão, pois não há API pública de taxas bancárias. As do Tesouro vêm do Tesouro Transparente.

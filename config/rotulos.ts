@@ -6,12 +6,19 @@ export const OPCOES_TIPO: { value: TipoOferta; label: string }[] = [
   { value: "CDB", label: "CDB" },
   { value: "LCI", label: "LCI" },
   { value: "LCA", label: "LCA" },
+  { value: "Tesouro", label: "Tesouro Direto" },
 ];
 
 export const OPCOES_INDEXADOR: { value: Indexador; label: string }[] = [
   { value: "pos", label: "Pós-fixado (% do CDI)" },
   { value: "pre", label: "Prefixado (% a.a.)" },
   { value: "ipca", label: "Híbrido (IPCA + % a.a.)" },
+];
+
+export const OPCOES_INDEXADOR_TESOURO: { value: Indexador; label: string }[] = [
+  { value: "selic", label: "Tesouro Selic (Selic + % a.a.)" },
+  { value: "pre", label: "Tesouro Prefixado (% a.a.)" },
+  { value: "ipca", label: "Tesouro IPCA+ (IPCA + % a.a.)" },
 ];
 
 export const OPCOES_LIQUIDEZ: { value: TipoLiquidez; label: string }[] = [
@@ -37,6 +44,7 @@ export const OPCOES_RATING: { value: Rating; label: string }[] = [
 export function descreverTaxa({ indexador, taxa }: Pick<Oferta, "indexador" | "taxa">): string {
   if (indexador === "pos") return `${formatarNumero(taxa, taxa % 1 ? 1 : 0)}% do CDI`;
   if (indexador === "pre") return `${formatarNumero(taxa, 2)}% a.a.`;
+  if (indexador === "selic") return `Selic + ${formatarNumero(taxa, 2)}% a.a.`;
   return `IPCA + ${formatarNumero(taxa, 2)}% a.a.`;
 }
 

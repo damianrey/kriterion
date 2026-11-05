@@ -27,6 +27,8 @@ interface Linha {
   valor?: (resultado: ResultadoOferta) => number;
   texto: (resultado: ResultadoOferta) => string;
   melhor?: "maior" | "menor";
+  /** Linha que só aparece quando há título do Tesouro na comparação. */
+  soComTesouro?: boolean;
 }
 
 function linhaIndicador(id: IdIndicador): Linha {
@@ -68,6 +70,16 @@ const LINHAS: Linha[] = [
     valor: ({ simulacao }) => simulacao.ir + simulacao.iof,
     texto: ({ simulacao }) => formatarBRL(simulacao.ir + simulacao.iof),
     melhor: "menor",
+  },
+  {
+    rotulo: "Taxa de custódia",
+    grupo: "Na data de resgate",
+    ajuda:
+      "Tarifa da B3 no Tesouro Direto: 0,20% ao ano sobre o saldo. No Tesouro Selic, só o que passa de R$ 10 mil paga. CDB, LCI e LCA não têm.",
+    valor: ({ simulacao }) => simulacao.custodia,
+    texto: ({ simulacao }) => formatarBRL(simulacao.custodia),
+    melhor: "menor",
+    soComTesouro: true,
   },
   {
     rotulo: "Valor líquido final",
@@ -138,19 +150,21 @@ function extremos(linha: Linha, resultados: readonly ResultadoOferta[]) {
 
 export function TabelaComparativa({ resultados }: { resultados: ResultadoOferta[] }) {
   const [soDiferentes, setSoDiferentes] = useState(false);
-  const diferentes = soDiferencas(LINHAS, resultados, ({ grupo }) => grupo === "Resultado");
-  const linhas = soDiferentes ? diferentes : LINHAS;
+  const temTesouro = resultados.some(({ oferta }) => oferta.tipo === "Tesouro");
+  const aplicaveis = LINHAS.filter((linha) => temTesouro || !linha.soComTesouro);
+  const diferentes = soDiferencas(aplicaveis, resultados, ({ grupo }) => grupo === "Resultado");
+  const linhas = soDiferentes ? diferentes : aplicaveis;
   return (
     <div className="grid gap-3">
       <ResumoTabela
-        linhas={LINHAS.filter(({ rotulo }) => rotulo !== "Nota final")}
+        linhas={aplicaveis.filter(({ rotulo }) => rotulo !== "Nota final")}
         resultados={resultados}
         nome={({ oferta }) => oferta.nome}
         diferencaMinima={0.005}
       />
       <FiltroDiferencas
         ligado={soDiferentes}
-        ocultas={LINHAS.length - diferentes.length}
+        ocultas={aplicaveis.length - diferentes.length}
         onChange={setSoDiferentes}
       />
       <div className="overflow-x-auto">

@@ -61,11 +61,22 @@ function montarAlertas(
       mensagem: `Vence em ${formatarData(simulacao.dataVencimento)}, antes do seu horizonte. Haverá reinvestimento, que não está projetado nesta simulação.`,
     });
   }
-  if (exposicaoInstituicao > limite) {
+  if (oferta.tipo !== "Tesouro" && exposicaoInstituicao > limite) {
     alertas.push({
       id: "fgc_excedido",
       severidade: "aviso",
       mensagem: `${formatarBRL(exposicaoInstituicao)} em ${oferta.instituicao} ultrapassam a cobertura do FGC de ${formatarBRL(limite)} por CPF e instituição.`,
+    });
+  }
+  if (
+    oferta.tipo === "Tesouro" &&
+    oferta.indexador !== "selic" &&
+    simulacao.situacao === "resgate_antecipado"
+  ) {
+    alertas.push({
+      id: "marcacao_a_mercado",
+      severidade: "aviso",
+      mensagem: `Vence em ${formatarData(simulacao.dataVencimento)}, depois do seu horizonte. Antes do vencimento, o Tesouro recompra pelo preço de mercado, que pode ficar acima ou abaixo do calculado, inclusive com perda.`,
     });
   }
   if (oferta.aplicacaoMinima > investidor.valor) {

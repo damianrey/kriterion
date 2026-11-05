@@ -53,7 +53,7 @@ describe("IR regressivo", () => {
       ...REGRAS_FISCAIS,
       ir: {
         ...REGRAS_FISCAIS.ir,
-        isentoPessoaFisica: { CDB: false, LCI: false, LCA: true },
+        isentoPessoaFisica: { CDB: false, LCI: false, LCA: true, Tesouro: false },
       },
     };
     expect(aliquotaIR("LCI", 90, regras)).toBe(0.225);
