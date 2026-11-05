@@ -306,6 +306,36 @@ html[data-direcao-aba] .conteudo-aba {
   view-transition-name: conteudo-aba;
 }
 
+/* A barra de abas e o aviso entram na transição só para ficarem por cima do conteúdo, que o
+   navegador desenha numa camada acima da página. Mostram o estado novo ao vivo: a pílula
+   continua deslizando. */
+html[data-direcao-aba] .barra-abas-fixa {
+  view-transition-name: barra-abas;
+}
+
+html[data-direcao-aba] #rodape {
+  view-transition-name: rodape-aviso;
+}
+
+::view-transition-group(barra-abas),
+::view-transition-group(rodape-aviso),
+::view-transition-new(barra-abas),
+::view-transition-new(rodape-aviso) {
+  animation: none;
+}
+
+::view-transition-old(barra-abas),
+::view-transition-old(rodape-aviso) {
+  display: none;
+}
+
+/* Na camada da transição o desfoque do fundo não se aplica: opacos, o conteúdo não aparece
+   através deles. */
+html[data-direcao-aba] .barra-abas-fixa nav,
+html[data-direcao-aba] #rodape {
+  background-color: var(--card);
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root),
 ::view-transition-group(conteudo-aba) {

@@ -179,7 +179,7 @@ export function BarraNavegacao({
     ? ITENS.length
     : ITENS.findIndex(({ aba: destino, inclui }) => aba === destino || (inclui as readonly Aba[]).includes(aba));
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--altura-aviso)+0.5rem)] z-40 px-3 lg:hidden">
+    <div className="barra-abas-fixa pointer-events-none fixed inset-x-0 bottom-[calc(var(--altura-aviso)+0.5rem)] z-40 px-3 lg:hidden">
       <nav
         aria-label="Tipos de investimento"
         className="pointer-events-auto relative mx-auto flex h-14 max-w-md items-center gap-1 rounded-full bg-card/95 p-1 shadow-lg ring-1 ring-foreground/10 backdrop-blur-xl"
