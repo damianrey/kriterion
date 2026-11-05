@@ -61,3 +61,13 @@ export function LinhaDeGrupo({ rotulo, colunas }: { rotulo: string; colunas: num
     </TableRow>
   );
 }
+
+/** Diz direto como ler a linha: se o número maior ou o menor é o melhor. */
+export function CriterioMelhor({ melhor }: { melhor?: "maior" | "menor" }) {
+  if (!melhor) return null;
+  return (
+    <span className="text-[11px] font-normal text-muted-foreground">
+      {melhor === "maior" ? "Maior é melhor" : "Menor é melhor"}
+    </span>
+  );
+}

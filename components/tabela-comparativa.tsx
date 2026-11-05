@@ -16,7 +16,8 @@ import { formatarBRL, formatarData, formatarNumero, formatarPercentual } from "@
 import { soDiferencas } from "@/lib/resumo-tabela";
 import { Ajuda } from "./campos";
 import { MarcaSerie } from "./lista-ofertas";
-import { FiltroDiferencas, LinhaDeGrupo, ResumoTabela } from "./resumo-tabela";
+import { ComparacaoEmPares } from "./comparacao-em-pares";
+import { CriterioMelhor, FiltroDiferencas, LinhaDeGrupo, ResumoTabela } from "./resumo-tabela";
 
 interface Linha {
   rotulo: string;
@@ -167,7 +168,20 @@ export function TabelaComparativa({ resultados }: { resultados: ResultadoOferta[
         ocultas={aplicaveis.length - diferentes.length}
         onChange={setSoDiferentes}
       />
-      <div className="overflow-x-auto">
+      {/* No celular em pé, duas ofertas por vez; a tabela completa fica para telas maiores e o PDF. */}
+      <div className="tabela-pares sm:hidden">
+        <ComparacaoEmPares
+          linhas={linhas}
+          resultados={resultados}
+          id={({ oferta }) => oferta.id}
+          nome={({ oferta }) => oferta.nome}
+          cor={({ oferta }) => oferta.cor}
+          nota={({ pontuacao }) => pontuacao.nota}
+          destaque="melhor-e-pior"
+          diferencaMinima={0.005}
+        />
+      </div>
+      <div className="tabela-completa overflow-x-auto max-sm:hidden">
         <Table className="numeros-tabulares text-xs @[85rem]:text-sm">
           <TableHeader>
             <TableRow>
@@ -197,9 +211,12 @@ export function TabelaComparativa({ resultados }: { resultados: ResultadoOferta[
                   : []),
                 <TableRow key={linha.rotulo}>
                   <TableCell className="sticky left-0 z-10 whitespace-normal bg-card font-medium">
-                    <span className="flex items-center gap-1">
-                      {linha.rotulo}
-                      <Ajuda titulo={linha.rotulo}>{linha.ajuda}</Ajuda>
+                    <span className="grid gap-0.5">
+                      <span className="flex items-center gap-1">
+                        {linha.rotulo}
+                        <Ajuda titulo={linha.rotulo}>{linha.ajuda}</Ajuda>
+                      </span>
+                      <CriterioMelhor melhor={linha.melhor} />
                     </span>
                   </TableCell>
                   {resultados.map((resultado) => {

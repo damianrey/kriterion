@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resumirTabela, soDiferencas } from "./resumo-tabela";
+import { destaquesDoPar, resumirTabela, soDiferencas } from "./resumo-tabela";
 
 interface Item {
   nome: string;
@@ -53,5 +53,22 @@ describe("soDiferencas", () => {
   it("esconde linhas iguais em todas as opções, menos as fixas", () => {
     const visiveis = soDiferencas(linhas, [A, B], ({ rotulo }) => rotulo === "nota");
     expect(visiveis.map(({ rotulo }) => rotulo)).toEqual(["taxa", "nota"]);
+  });
+});
+
+describe("destaques de um par", () => {
+  const ir = { valor: (n: number | null) => n, melhor: "menor" as const };
+  const nota = { valor: (n: number | null) => n, melhor: "maior" as const };
+
+  it("marca melhor e pior pelo critério da linha", () => {
+    expect(destaquesDoPar(nota, 62, 61)).toEqual(["melhor", "pior"]);
+    expect(destaquesDoPar(ir, 1122.71, 0)).toEqual(["pior", "melhor"]);
+  });
+
+  it("empate, diferença mínima, valor ausente ou linha sem critério não destacam", () => {
+    expect(destaquesDoPar(nota, 60, 60)).toEqual([null, null]);
+    expect(destaquesDoPar(ir, 10.001, 10.004, 0.005)).toEqual([null, null]);
+    expect(destaquesDoPar(nota, null, 60)).toEqual([null, null]);
+    expect(destaquesDoPar({ valor: (n: number | null) => n }, 1, 2)).toEqual([null, null]);
   });
 });

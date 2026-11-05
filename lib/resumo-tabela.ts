@@ -56,3 +56,22 @@ export function soDiferencas<R, L extends { texto: (resultado: R) => string }>(
     (linha) => fixa(linha) || new Set(resultados.map((resultado) => linha.texto(resultado))).size > 1,
   );
 }
+
+/**
+ * Melhor e pior entre duas opções, na ordem em que foram passadas. Empate, diferença até o
+ * mínimo, valor ausente ou linha sem critério não destacam ninguém.
+ */
+export function destaquesDoPar<R>(
+  linha: LinhaComparavel<R>,
+  a: R,
+  b: R,
+  diferencaMinima = 0,
+): readonly ["melhor" | "pior" | null, "melhor" | "pior" | null] {
+  const va = linha.valor?.(a) ?? null;
+  const vb = linha.valor?.(b) ?? null;
+  if (!linha.melhor || va === null || vb === null || Math.abs(va - vb) <= diferencaMinima) {
+    return [null, null];
+  }
+  const aVence = linha.melhor === "maior" ? va > vb : va < vb;
+  return aVence ? ["melhor", "pior"] : ["pior", "melhor"];
+}

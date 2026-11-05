@@ -194,6 +194,15 @@
   max-height: none;
 }
 
+/* O PDF sai sempre com a tabela completa, mesmo gerado no celular em pé. */
+.exportando-pdf .tabela-completa {
+  display: block !important;
+}
+
+.exportando-pdf .tabela-pares {
+  display: none !important;
+}
+
 /* O anel do card fica fora da caixa e seria cortado na captura, sobrando só os cantos. */
 .exportando-pdf [data-slot="card"] {
   box-shadow: none;

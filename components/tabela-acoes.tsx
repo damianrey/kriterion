@@ -16,7 +16,8 @@ import { formatarData, formatarNumero, formatarPercentual } from "@/lib/format";
 import { soDiferencas } from "@/lib/resumo-tabela";
 import { Ajuda } from "./campos";
 import { MarcaSerie } from "./lista-ofertas";
-import { FiltroDiferencas, LinhaDeGrupo, ResumoTabela } from "./resumo-tabela";
+import { ComparacaoEmPares } from "./comparacao-em-pares";
+import { CriterioMelhor, FiltroDiferencas, LinhaDeGrupo, ResumoTabela } from "./resumo-tabela";
 
 interface Linha {
   rotulo: string;
@@ -180,10 +181,22 @@ export function TabelaAcoes({
         ocultas={todas.length - diferentes.length}
         onChange={setSoDiferentes}
       />
-      {/* Com altura limitada no celular, os códigos das ações seguem visíveis ao rolar a tabela. */}
+      {/* No celular em pé, duas ações por vez; a tabela completa fica para telas maiores e o PDF. */}
+      <div className="tabela-pares sm:hidden">
+        <ComparacaoEmPares
+          linhas={linhas}
+          resultados={resultados}
+          id={({ acao }) => acao.t}
+          nome={({ acao }) => acao.t}
+          cor={({ cor }) => cor}
+          nota={({ pontuacao }) => pontuacao.nota}
+          destaque="melhor"
+        />
+      </div>
+      {/* Com altura limitada no tablet, os códigos das ações seguem visíveis ao rolar a tabela. */}
       <Table
         className="numeros-tabulares text-xs @[85rem]:text-sm"
-        classeContainer="max-lg:max-h-[calc(100dvh-14rem)] max-lg:overflow-y-auto"
+        classeContainer="tabela-completa max-sm:hidden max-lg:max-h-[calc(100dvh-14rem)] max-lg:overflow-y-auto"
       >
         <TableHeader>
           <TableRow>
@@ -214,9 +227,12 @@ export function TabelaAcoes({
                 : []),
               <TableRow key={linha.rotulo}>
                 <TableCell className="sticky left-0 z-10 whitespace-normal bg-card font-medium">
-                  <span className="flex items-center gap-1">
-                    {linha.rotulo}
-                    <Ajuda titulo={linha.rotulo}>{linha.ajuda}</Ajuda>
+                  <span className="grid gap-0.5">
+                    <span className="flex items-center gap-1">
+                      {linha.rotulo}
+                      <Ajuda titulo={linha.rotulo}>{linha.ajuda}</Ajuda>
+                    </span>
+                    <CriterioMelhor melhor={linha.melhor} />
                   </span>
                 </TableCell>
                 {resultados.map((resultado) => {
