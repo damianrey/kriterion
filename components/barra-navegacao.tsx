@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { startTransition, useOptimistic, useRef, useState } from "react";
 import { Building2, ChartNoAxesCombined, Layers, PiggyBank, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Aba } from "@/lib/estado";
@@ -175,34 +175,48 @@ export function BarraNavegacao({
   onAbaChange: (aba: Aba) => void;
   onPainelChange: (aberto: boolean) => void;
 }) {
-  const indiceAtivo = painelAberto
+  // A barra mostra a aba tocada na hora; a aba nova monta numa transição do React, que cede a
+  // vez ao navegador. Assim a pílula começa a deslizar no quadro seguinte ao toque.
+  const [mostrada, mostrar] = useOptimistic({ aba, painelAberto });
+  const irPara = (destino: Aba) =>
+    startTransition(() => {
+      mostrar({ aba: destino, painelAberto: false });
+      onAbaChange(destino);
+    });
+  const indiceAtivo = mostrada.painelAberto
     ? ITENS.length
-    : ITENS.findIndex(({ aba: destino, inclui }) => aba === destino || (inclui as readonly Aba[]).includes(aba));
+    : ITENS.findIndex(
+        ({ aba: destino, inclui }) =>
+          mostrada.aba === destino || (inclui as readonly Aba[]).includes(mostrada.aba),
+      );
   return (
-    <div className="barra-abas-fixa pointer-events-none fixed inset-x-0 bottom-[calc(var(--altura-aviso)+0.5rem)] z-40 px-3 lg:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--altura-aviso)+0.5rem)] z-40 px-3 lg:hidden">
+      {/* Fundo opaco, sem desfoque: o desfoque sobre a página rolando refaz o fundo a cada
+          quadro e derruba a taxa no iPhone. Com 95% de opacidade, mal aparecia. */}
       <nav
         aria-label="Tipos de investimento"
-        className="pointer-events-auto relative mx-auto flex h-14 max-w-md items-center gap-1 rounded-full bg-card/95 p-1 shadow-lg ring-1 ring-foreground/10 backdrop-blur-xl"
+        className="pointer-events-auto relative mx-auto flex h-14 max-w-md items-center gap-1 rounded-full bg-card p-1 shadow-lg ring-1 ring-foreground/10"
       >
         {/* Uma só pílula para os cinco botões: desliza até o botão tocado. Largura de um botão:
             a barra menos o respiro (2 × 0,25rem) e os vãos (4 × 0,25rem), dividida por 5. */}
         {indiceAtivo >= 0 ? (
           <span
             aria-hidden
-            className="absolute inset-y-1 left-1 w-[calc((100%-1.5rem)/5)] rounded-full bg-foreground/12 transition-transform duration-300 ease-ios"
+            className="absolute inset-y-1 left-1 w-[calc((100%-1.5rem)/5)] rounded-full bg-foreground/12 transition-transform duration-300 ease-ios will-change-transform"
             style={{ transform: `translateX(calc(${indiceAtivo} * (100% + 0.25rem)))` }}
           />
         ) : null}
         {ITENS.map(({ aba: destino, rotulo, Icone, inclui }) => {
           const ativo =
-            !painelAberto && (aba === destino || (inclui as readonly Aba[]).includes(aba));
+            !mostrada.painelAberto &&
+            (mostrada.aba === destino || (inclui as readonly Aba[]).includes(mostrada.aba));
           return (
             <Item
               key={destino}
               rotulo={rotulo}
               ativo={ativo}
               aria-current={ativo ? "page" : undefined}
-              onClick={() => onAbaChange(ativo ? aba : destino)}
+              onClick={() => irPara(ativo ? mostrada.aba : destino)}
             >
               <Icone className="size-5" aria-hidden />
             </Item>
@@ -210,7 +224,7 @@ export function BarraNavegacao({
         })}
         <Item
           rotulo="Ajustes"
-          ativo={painelAberto}
+          ativo={mostrada.painelAberto}
           aria-expanded={painelAberto}
           aria-controls={ID_PAINEL_PARAMETROS}
           onClick={() => onPainelChange(!painelAberto)}

@@ -71,7 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               iOS estica a página ao chegar no fim. A faixa do gesto de início usa só o necessário. */}
           <footer
             id={ID_RODAPE}
-            className="bottom-0 z-40 border-t bg-card/95 px-4 py-2 text-center text-xs text-muted-foreground backdrop-blur max-lg:fixed max-lg:inset-x-0 max-lg:px-3 max-lg:pt-1.5 max-lg:pb-[max(0.375rem,calc(env(safe-area-inset-bottom)-0.75rem))] max-lg:text-[11px] max-lg:leading-snug lg:sticky"
+            className="bottom-0 z-40 border-t bg-card px-4 py-2 text-center text-xs text-muted-foreground max-lg:fixed max-lg:inset-x-0 max-lg:px-3 max-lg:pt-1.5 max-lg:pb-[max(0.375rem,calc(env(safe-area-inset-bottom)-0.75rem))] max-lg:text-[11px] max-lg:leading-snug lg:sticky"
           >
             Ferramenta educacional. Não constitui recomendação de investimento.
             {/* Os cenários do simulador já repetem este aviso; nas telas estreitas, sai do rodapé. */}

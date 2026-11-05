@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Compass, FileDown, Link2, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { flushSync } from "react-dom";
 import { MERCADO_BR } from "@/config/classes/acoes";
 import { MERCADO_EUA } from "@/config/classes/acoes-eua";
 import { MERCADO_ETFS_BR, MERCADO_ETFS_EUA } from "@/config/classes/etfs";
@@ -98,30 +97,23 @@ const ORDEM_ABAS: Record<Aba, number> = {
   etfs: 3,
 };
 
-/**
- * Troca de aba com o conteúdo deslizando do lado da aba escolhida, onde o navegador oferece
- * View Transitions (no iPhone, iOS 18 em diante). Sem suporte ou com "Reduzir movimento", troca
- * na hora. Ações do Brasil e dos EUA ficam na mesma posição: a troca entre elas é instantânea.
- */
-function comTransicao(de: Aba, para: Aba, aplicar: () => void) {
-  const direcao = ORDEM_ABAS[para] - ORDEM_ABAS[de];
-  if (
-    direcao === 0 ||
-    !("startViewTransition" in document) ||
-    document.visibilityState !== "visible" ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    aplicar();
-    return;
-  }
-  const raiz = document.documentElement;
-  raiz.dataset.direcaoAba = direcao > 0 ? "frente" : "tras";
-  const transicao = document.startViewTransition(() => flushSync(aplicar));
-  // Se o navegador cancelar a animação (app em segundo plano, por exemplo), a troca de aba
-  // acontece mesmo assim, sem o deslize: não é um erro.
-  transicao.ready.catch(() => undefined);
-  transicao.finished.finally(() => delete raiz.dataset.direcaoAba);
+type DirecaoAba = "frente" | "tras" | null;
+
+/** De que lado o conteúdo da nova aba entra. Ações do Brasil e dos EUA ficam na mesma posição. */
+function direcaoEntre(de: Aba, para: Aba): DirecaoAba {
+  const diferenca = ORDEM_ABAS[para] - ORDEM_ABAS[de];
+  return diferenca > 0 ? "frente" : diferenca < 0 ? "tras" : null;
 }
+
+/**
+ * O conteúdo novo entra deslizando com uma animação CSS de transform e opacity. Ela roda no
+ * compositor, na taxa da tela, mesmo enquanto o React monta a aba. "backwards" não deixa
+ * transform depois do fim, o que prenderia elementos fixos de dentro da aba.
+ */
+const ENTRADA_ABA: Record<"frente" | "tras", string> = {
+  frente: "animate-[aba-entra-frente_300ms_var(--ease-ios)_backwards]",
+  tras: "animate-[aba-entra-tras_300ms_var(--ease-ios)_backwards]",
+};
 
 const TITULOS_PDF: Record<Aba, string> = {
   "renda-fixa": "kriterion: CDB, LCI e LCA",
@@ -217,6 +209,7 @@ export function Comparador() {
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [painelAberto, setPainelAberto] = useState(false);
   const [fechandoPainel, setFechandoPainel] = useState(false);
+  const [direcaoAba, setDirecaoAba] = useState<DirecaoAba>(null);
   const [escolhendoTesouro, setEscolhendoTesouro] = useState(false);
   const [guiaAberto, setGuiaAberto] = useState(inicial.primeiraVisita);
   const areaResultado = useRef<HTMLDivElement>(null);
@@ -306,14 +299,20 @@ export function Comparador() {
     };
   }, [painelAberto, alterarPainel]);
 
-  const irParaAba = (destino: Aba) =>
-    comTransicao(aba, destino, () => {
-      setEstado((atual) => ({ ...atual, aba: destino }));
-      setPainelAberto(false);
-      window.scrollTo({ top: 0 });
-    });
+  const trocarAba = (destino: Aba) => {
+    setDirecaoAba(direcaoEntre(aba, destino));
+    setEstado((atual) => ({ ...atual, aba: destino }));
+  };
+
+  /** A barra do celular chama isto dentro de startTransition: a pílula anda antes da aba montar. */
+  const irParaAba = (destino: Aba) => {
+    trocarAba(destino);
+    setPainelAberto(false);
+    window.scrollTo({ top: 0 });
+  };
 
   const concluirGuia = ({ aba: destino, perfil, precisaLiquidez }: RespostasGuia) => {
+    setDirecaoAba(null);
     setEstado((atual) => ({
       ...atual,
       aba: destino,
@@ -462,11 +461,7 @@ export function Comparador() {
       <Tabs
         className="max-lg:hidden"
         value={aba === "acoes-eua" ? "acoes" : aba}
-        onValueChange={(valor) =>
-          comTransicao(aba, valor as Aba, () =>
-            setEstado((atual) => ({ ...atual, aba: valor as Aba })),
-          )
-        }
+        onValueChange={(valor) => trocarAba(valor as Aba)}
       >
         <TabsList>
           <TabsTrigger value="renda-fixa">Renda fixa</TabsTrigger>
@@ -476,8 +471,12 @@ export function Comparador() {
         </TabsList>
       </Tabs>
 
-      {/* Só para a troca de abas: o globals.css dá nome a este bloco durante a transição. */}
-      <div className="conteudo-aba min-w-0">
+      {/* A chave é a posição da aba: trocar de aba remonta o bloco e dispara a entrada. Ações do
+          Brasil e dos EUA têm a mesma posição e trocam sem animar. */}
+      <div
+        key={ORDEM_ABAS[aba]}
+        className={cn("min-w-0", direcaoAba && ENTRADA_ABA[direcaoAba])}
+      >
         {aba === "fiis" ? (
           <AbaFiis
             selecao={estado.fiis}
