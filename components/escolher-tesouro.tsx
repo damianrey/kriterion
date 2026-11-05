@@ -10,8 +10,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { buscarJson } from "@/lib/buscar";
 import { formatarBRL, formatarData } from "@/lib/format";
 import type { BaseTesouro, TituloTesouro } from "@/lib/tesouro/types";
+import { CarregandoAcessivel, Esqueleto } from "./esqueleto";
 
 const GRUPOS: ReadonlyArray<{ indexador: TituloTesouro["indexador"]; rotulo: string; descricao: string }> = [
   {
@@ -47,12 +49,8 @@ export function EscolherTesouro({
   useEffect(() => {
     if (!aberto || base) return;
     let ativo = true;
-    fetch("/api/tesouro")
-      .then((resposta) => {
-        if (!resposta.ok) throw new Error(String(resposta.status));
-        return resposta.json();
-      })
-      .then((dados: BaseTesouro) => {
+    buscarJson<BaseTesouro>("/api/tesouro")
+      .then((dados) => {
         if (ativo) setBase(dados);
       })
       .catch(() => {
@@ -79,7 +77,13 @@ export function EscolherTesouro({
             Não foi possível carregar os títulos do Tesouro.
           </p>
         ) : !base ? (
-          <p className="text-sm text-muted-foreground">Carregando os títulos…</p>
+          <div className="grid gap-2">
+            <CarregandoAcessivel texto="Carregando os títulos…" />
+            <Esqueleto className="h-4 w-32" />
+            {[0, 1, 2].map((indice) => (
+              <Esqueleto key={indice} className="h-14 w-full rounded-lg" />
+            ))}
+          </div>
         ) : (
           <div className="grid gap-4">
             {GRUPOS.map(({ indexador, rotulo, descricao }) => {

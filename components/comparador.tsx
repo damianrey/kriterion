@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Compass, FileDown, Link2, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import { flushSync } from "react-dom";
 import { MERCADO_BR } from "@/config/classes/acoes";
 import { MERCADO_EUA } from "@/config/classes/acoes-eua";
 import { MERCADO_ETFS_BR, MERCADO_ETFS_EUA } from "@/config/classes/etfs";
@@ -31,6 +32,7 @@ import {
   type EstadoComparador,
 } from "@/lib/estado";
 import { exportarPdf } from "@/lib/exportar-pdf";
+import { cn } from "@/lib/utils";
 import { compararOfertas } from "@/lib/fixed-income/comparacao";
 import { aplicarProjecao, mesclarDadosMercado } from "@/lib/fixed-income/projecao";
 import type { Investidor, Oferta, Premissas } from "@/lib/fixed-income/types";
@@ -43,6 +45,7 @@ import {
   BarraNavegacao,
   CabecalhoPainel,
   classesPainelLateral,
+  fecharPainelAnimado,
   ID_PAINEL_PARAMETROS,
 } from "./barra-navegacao";
 import { CardsResultado } from "./cards-resultado";
@@ -85,6 +88,40 @@ const ESTADO_PADRAO: EstadoComparador = {
   pesosManuaisFiis: null,
   simuladorFiis: SIMULADOR_PADRAO,
 };
+
+/** Posição de cada aba, da esquerda para a direita, para saber de que lado o conteúdo entra. */
+const ORDEM_ABAS: Record<Aba, number> = {
+  "renda-fixa": 0,
+  acoes: 1,
+  "acoes-eua": 1,
+  fiis: 2,
+  etfs: 3,
+};
+
+/**
+ * Troca de aba com o conteúdo deslizando do lado da aba escolhida, onde o navegador oferece
+ * View Transitions (no iPhone, iOS 18 em diante). Sem suporte ou com "Reduzir movimento", troca
+ * na hora. Ações do Brasil e dos EUA ficam na mesma posição: a troca entre elas é instantânea.
+ */
+function comTransicao(de: Aba, para: Aba, aplicar: () => void) {
+  const direcao = ORDEM_ABAS[para] - ORDEM_ABAS[de];
+  if (
+    direcao === 0 ||
+    !("startViewTransition" in document) ||
+    document.visibilityState !== "visible" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    aplicar();
+    return;
+  }
+  const raiz = document.documentElement;
+  raiz.dataset.direcaoAba = direcao > 0 ? "frente" : "tras";
+  const transicao = document.startViewTransition(() => flushSync(aplicar));
+  // Se o navegador cancelar a animação (app em segundo plano, por exemplo), a troca de aba
+  // acontece mesmo assim, sem o deslize: não é um erro.
+  transicao.ready.catch(() => undefined);
+  transicao.finished.finally(() => delete raiz.dataset.direcaoAba);
+}
 
 const TITULOS_PDF: Record<Aba, string> = {
   "renda-fixa": "kriterion: CDB, LCI e LCA",
@@ -179,6 +216,7 @@ export function Comparador() {
   const [linkCopiado, setLinkCopiado] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [painelAberto, setPainelAberto] = useState(false);
+  const [fechandoPainel, setFechandoPainel] = useState(false);
   const [escolhendoTesouro, setEscolhendoTesouro] = useState(false);
   const [guiaAberto, setGuiaAberto] = useState(inicial.primeiraVisita);
   const areaResultado = useRef<HTMLDivElement>(null);
@@ -240,11 +278,24 @@ export function Comparador() {
     return () => clearTimeout(tarefa);
   }, [estado]);
 
+  /** Abrir é imediato; fechar espera a folha descer no celular. */
+  const alterarPainel = useCallback((aberto: boolean) => {
+    if (aberto) {
+      setPainelAberto(true);
+      return;
+    }
+    setFechandoPainel(true);
+    fecharPainelAnimado(() => {
+      setFechandoPainel(false);
+      setPainelAberto(false);
+    });
+  }, []);
+
   useEffect(() => {
     if (!painelAberto) return;
     document.getElementById(ID_PAINEL_PARAMETROS)?.focus();
     const fecharComEsc = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape") setPainelAberto(false);
+      if (evento.key === "Escape") alterarPainel(false);
     };
     const rolagem = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -253,13 +304,14 @@ export function Comparador() {
       document.body.style.overflow = rolagem;
       window.removeEventListener("keydown", fecharComEsc);
     };
-  }, [painelAberto]);
+  }, [painelAberto, alterarPainel]);
 
-  const irParaAba = (destino: Aba) => {
-    setEstado((atual) => ({ ...atual, aba: destino }));
-    setPainelAberto(false);
-    window.scrollTo({ top: 0 });
-  };
+  const irParaAba = (destino: Aba) =>
+    comTransicao(aba, destino, () => {
+      setEstado((atual) => ({ ...atual, aba: destino }));
+      setPainelAberto(false);
+      window.scrollTo({ top: 0 });
+    });
 
   const concluirGuia = ({ aba: destino, perfil, precisaLiquidez }: RespostasGuia) => {
     setEstado((atual) => ({
@@ -410,7 +462,11 @@ export function Comparador() {
       <Tabs
         className="max-lg:hidden"
         value={aba === "acoes-eua" ? "acoes" : aba}
-        onValueChange={(valor) => setEstado((atual) => ({ ...atual, aba: valor as Aba }))}
+        onValueChange={(valor) =>
+          comTransicao(aba, valor as Aba, () =>
+            setEstado((atual) => ({ ...atual, aba: valor as Aba })),
+          )
+        }
       >
         <TabsList>
           <TabsTrigger value="renda-fixa">Renda fixa</TabsTrigger>
@@ -420,210 +476,216 @@ export function Comparador() {
         </TabsList>
       </Tabs>
 
-      {aba === "fiis" ? (
-        <AbaFiis
-          selecao={estado.fiis}
-          investidor={investidor}
-          dataBase={dataBase}
-          pesosManuais={estado.pesosManuaisFiis}
-          simulador={estado.simuladorFiis}
-          painelAberto={painelAberto}
-          refResultado={areaResultado}
-          onSelecaoChange={(fiis) => setEstado((atual) => ({ ...atual, fiis }))}
-          onInvestidorChange={alterarInvestidor}
-          onPesosChange={(pesosManuaisFiis) =>
-            setEstado((atual) => ({ ...atual, pesosManuaisFiis }))
-          }
-          onSimuladorChange={(simuladorFiis) =>
-            setEstado((atual) => ({ ...atual, simuladorFiis }))
-          }
-          onPainelChange={setPainelAberto}
-        />
-      ) : aba === "etfs" ? (
-        <AbaEtfs
-          key={mercadoEtfs}
-          mercado={etfsDosEua ? MERCADO_ETFS_EUA : MERCADO_ETFS_BR}
-          selecao={etfsDosEua ? estado.etfsEua : estado.etfs}
-          valor={investidor.valor}
-          dataBase={dataBase}
-          pesosManuais={etfsDosEua ? estado.pesosManuaisEtfsEua : estado.pesosManuaisEtfs}
-          simulador={etfsDosEua ? estado.simuladorEtfsEua : estado.simuladorEtfs}
-          painelAberto={painelAberto}
-          refResultado={areaResultado}
-          onMercadoChange={(destino) =>
-            setEstado((atual) => ({ ...atual, mercadoEtfs: destino }))
-          }
-          onSelecaoChange={(selecao) =>
-            setEstado((atual) =>
-              etfsDosEua ? { ...atual, etfsEua: selecao } : { ...atual, etfs: selecao },
-            )
-          }
-          onValorChange={(valor) => alterarInvestidor({ valor })}
-          onPesosChange={(pesos) =>
-            setEstado((atual) =>
-              etfsDosEua
-                ? { ...atual, pesosManuaisEtfsEua: pesos }
-                : { ...atual, pesosManuaisEtfs: pesos },
-            )
-          }
-          onSimuladorChange={(simulador) =>
-            setEstado((atual) =>
-              etfsDosEua
-                ? { ...atual, simuladorEtfsEua: simulador }
-                : { ...atual, simuladorEtfs: simulador },
-            )
-          }
-          onPainelChange={setPainelAberto}
-        />
-      ) : aba === "acoes-eua" ? (
-        <AbaAcoes
-          key="eua"
-          mercado={MERCADO_EUA}
-          onMercadoChange={(destino) => irParaAba(destino === "eua" ? "acoes-eua" : "acoes")}
-          selecao={estado.acoesEua}
-          investidor={investidor}
-          dataBase={dataBase}
-          pesosManuais={estado.pesosManuaisAcoesEua}
-          precosDigitados={estado.precosEua}
-          simulador={estado.simuladorAcoesEua}
-          painelAberto={painelAberto}
-          onPainelChange={setPainelAberto}
-          refResultado={areaResultado}
-          onSelecaoChange={(acoesEua) => setEstado((atual) => ({ ...atual, acoesEua }))}
-          onInvestidorChange={alterarInvestidor}
-          onPesosChange={(pesosManuaisAcoesEua) =>
-            setEstado((atual) => ({ ...atual, pesosManuaisAcoesEua }))
-          }
-          onPrecosChange={(precosEua) => setEstado((atual) => ({ ...atual, precosEua }))}
-          onSimuladorChange={(simuladorAcoesEua) =>
-            setEstado((atual) => ({ ...atual, simuladorAcoesEua }))
-          }
-        />
-      ) : aba === "acoes" ? (
-        <AbaAcoes
-          key="br"
-          mercado={MERCADO_BR}
-          onMercadoChange={(destino) => irParaAba(destino === "eua" ? "acoes-eua" : "acoes")}
-          selecao={estado.acoes}
-          investidor={investidor}
-          dataBase={dataBase}
-          pesosManuais={estado.pesosManuaisAcoes}
-          simulador={estado.simuladorAcoes}
-          painelAberto={painelAberto}
-          onPainelChange={setPainelAberto}
-          refResultado={areaResultado}
-          onSelecaoChange={(acoes) => setEstado((atual) => ({ ...atual, acoes }))}
-          onInvestidorChange={alterarInvestidor}
-          onPesosChange={(pesosManuaisAcoes) =>
-            setEstado((atual) => ({ ...atual, pesosManuaisAcoes }))
-          }
-          onSimuladorChange={(simuladorAcoes) =>
-            setEstado((atual) => ({ ...atual, simuladorAcoes }))
-          }
-        />
-      ) : (
-      <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,1fr)]">
-        {/* Fixo no desktop: permite mudar parâmetros olhando os resultados. A altura evita
-            que a parte de baixo fique inacessível em janelas baixas. */}
-        <aside
-          id={ID_PAINEL_PARAMETROS}
-          tabIndex={-1}
-          aria-label="Parâmetros"
-          className={classesPainelLateral(painelAberto)}
-        >
-          <CabecalhoPainel key={String(painelAberto)} onFechar={() => setPainelAberto(false)} />
-          <PainelInvestidor
+      {/* Só para a troca de abas: o globals.css dá nome a este bloco durante a transição. */}
+      <div className="conteudo-aba min-w-0">
+        {aba === "fiis" ? (
+          <AbaFiis
+            selecao={estado.fiis}
             investidor={investidor}
-            onChange={alterarInvestidor}
-            pesosEfetivos={comparacao?.pesos ?? null}
-            pesosManuais={pesosManuais}
-            onPesosChange={(pesos) =>
-              setEstado((atual) => ({ ...atual, pesosManuais: pesos }))
-            }
-          />
-          <PainelPremissas
-            premissas={premissas}
-            efetivas={premissasEfetivas}
-            status={statusMercado}
-            onChange={alterarPremissas}
-            onAtualizar={atualizarMercado}
-          />
-        </aside>
-
-        <div className="grid min-w-0 gap-4">
-          <ListaOfertas
-            ofertas={ofertas}
             dataBase={dataBase}
-            mensagem={mensagemOfertas}
-            onAdicionar={() => setEmEdicao(ofertaEmBranco(ofertas))}
-            onAdicionarTesouro={() => setEscolhendoTesouro(true)}
-            onEditar={setEmEdicao}
-            onDuplicar={duplicarOferta}
-            onRemover={(id) =>
-              setEstado((atual) => ({
-                ...atual,
-                ofertas: atual.ofertas.filter((oferta) => oferta.id !== id),
-              }))
+            pesosManuais={estado.pesosManuaisFiis}
+            simulador={estado.simuladorFiis}
+            painelAberto={painelAberto}
+            refResultado={areaResultado}
+            onSelecaoChange={(fiis) => setEstado((atual) => ({ ...atual, fiis }))}
+            onInvestidorChange={alterarInvestidor}
+            onPesosChange={(pesosManuaisFiis) =>
+              setEstado((atual) => ({ ...atual, pesosManuaisFiis }))
             }
-            onExportar={() => baixarArquivo(exportarOfertas(ofertas), "ofertas.json")}
-            onImportar={importar}
-            onCarregarPopulares={() => carregarModelo(OFERTAS_POPULARES, INVESTIDOR_POPULARES)}
-            onCarregarExemplos={() => carregarModelo(OFERTAS_EXEMPLO, INVESTIDOR_PADRAO)}
+            onSimuladorChange={(simuladorFiis) =>
+              setEstado((atual) => ({ ...atual, simuladorFiis }))
+            }
+            onPainelChange={alterarPainel}
           />
+        ) : aba === "etfs" ? (
+          <AbaEtfs
+            key={mercadoEtfs}
+            mercado={etfsDosEua ? MERCADO_ETFS_EUA : MERCADO_ETFS_BR}
+            selecao={etfsDosEua ? estado.etfsEua : estado.etfs}
+            valor={investidor.valor}
+            dataBase={dataBase}
+            pesosManuais={etfsDosEua ? estado.pesosManuaisEtfsEua : estado.pesosManuaisEtfs}
+            simulador={etfsDosEua ? estado.simuladorEtfsEua : estado.simuladorEtfs}
+            painelAberto={painelAberto}
+            refResultado={areaResultado}
+            onMercadoChange={(destino) =>
+              setEstado((atual) => ({ ...atual, mercadoEtfs: destino }))
+            }
+            onSelecaoChange={(selecao) =>
+              setEstado((atual) =>
+                etfsDosEua ? { ...atual, etfsEua: selecao } : { ...atual, etfs: selecao },
+              )
+            }
+            onValorChange={(valor) => alterarInvestidor({ valor })}
+            onPesosChange={(pesos) =>
+              setEstado((atual) =>
+                etfsDosEua
+                  ? { ...atual, pesosManuaisEtfsEua: pesos }
+                  : { ...atual, pesosManuaisEtfs: pesos },
+              )
+            }
+            onSimuladorChange={(simulador) =>
+              setEstado((atual) =>
+                etfsDosEua
+                  ? { ...atual, simuladorEtfsEua: simulador }
+                  : { ...atual, simuladorEtfs: simulador },
+              )
+            }
+            onPainelChange={alterarPainel}
+          />
+        ) : aba === "acoes-eua" ? (
+          <AbaAcoes
+            key="eua"
+            mercado={MERCADO_EUA}
+            onMercadoChange={(destino) => irParaAba(destino === "eua" ? "acoes-eua" : "acoes")}
+            selecao={estado.acoesEua}
+            investidor={investidor}
+            dataBase={dataBase}
+            pesosManuais={estado.pesosManuaisAcoesEua}
+            precosDigitados={estado.precosEua}
+            simulador={estado.simuladorAcoesEua}
+            painelAberto={painelAberto}
+            onPainelChange={alterarPainel}
+            refResultado={areaResultado}
+            onSelecaoChange={(acoesEua) => setEstado((atual) => ({ ...atual, acoesEua }))}
+            onInvestidorChange={alterarInvestidor}
+            onPesosChange={(pesosManuaisAcoesEua) =>
+              setEstado((atual) => ({ ...atual, pesosManuaisAcoesEua }))
+            }
+            onPrecosChange={(precosEua) => setEstado((atual) => ({ ...atual, precosEua }))}
+            onSimuladorChange={(simuladorAcoesEua) =>
+              setEstado((atual) => ({ ...atual, simuladorAcoesEua }))
+            }
+          />
+        ) : aba === "acoes" ? (
+          <AbaAcoes
+            key="br"
+            mercado={MERCADO_BR}
+            onMercadoChange={(destino) => irParaAba(destino === "eua" ? "acoes-eua" : "acoes")}
+            selecao={estado.acoes}
+            investidor={investidor}
+            dataBase={dataBase}
+            pesosManuais={estado.pesosManuaisAcoes}
+            simulador={estado.simuladorAcoes}
+            painelAberto={painelAberto}
+            onPainelChange={alterarPainel}
+            refResultado={areaResultado}
+            onSelecaoChange={(acoes) => setEstado((atual) => ({ ...atual, acoes }))}
+            onInvestidorChange={alterarInvestidor}
+            onPesosChange={(pesosManuaisAcoes) =>
+              setEstado((atual) => ({ ...atual, pesosManuaisAcoes }))
+            }
+            onSimuladorChange={(simuladorAcoes) =>
+              setEstado((atual) => ({ ...atual, simuladorAcoes }))
+            }
+          />
+        ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,1fr)]">
+          {/* Fixo no desktop: permite mudar parâmetros olhando os resultados. A altura evita
+              que a parte de baixo fique inacessível em janelas baixas. */}
+          <aside
+            id={ID_PAINEL_PARAMETROS}
+            tabIndex={-1}
+            aria-label="Parâmetros"
+            className={classesPainelLateral(painelAberto)}
+          >
+            <CabecalhoPainel key={String(painelAberto)} onFechar={() => alterarPainel(false)} />
+            <PainelInvestidor
+              investidor={investidor}
+              onChange={alterarInvestidor}
+              pesosEfetivos={comparacao?.pesos ?? null}
+              pesosManuais={pesosManuais}
+              onPesosChange={(pesos) =>
+                setEstado((atual) => ({ ...atual, pesosManuais: pesos }))
+              }
+            />
+            <PainelPremissas
+              premissas={premissas}
+              efetivas={premissasEfetivas}
+              status={statusMercado}
+              onChange={alterarPremissas}
+              onAtualizar={atualizarMercado}
+            />
+          </aside>
 
-          {comparacao ? (
-            // Contêiner: as colunas seguem esta área, inclusive na largura fixa de captura do PDF.
-            <div ref={areaResultado} className="@container grid min-w-0 gap-4">
-              <section className="grid gap-3" data-pdf-bloco>
-                <Card size="sm">
+          <div className="grid min-w-0 gap-4">
+            <ListaOfertas
+              ofertas={ofertas}
+              dataBase={dataBase}
+              mensagem={mensagemOfertas}
+              onAdicionar={() => setEmEdicao(ofertaEmBranco(ofertas))}
+              onAdicionarTesouro={() => setEscolhendoTesouro(true)}
+              onEditar={setEmEdicao}
+              onDuplicar={duplicarOferta}
+              onRemover={(id) =>
+                setEstado((atual) => ({
+                  ...atual,
+                  ofertas: atual.ofertas.filter((oferta) => oferta.id !== id),
+                }))
+              }
+              onExportar={() => baixarArquivo(exportarOfertas(ofertas), "ofertas.json")}
+              onImportar={importar}
+              onCarregarPopulares={() => carregarModelo(OFERTAS_POPULARES, INVESTIDOR_POPULARES)}
+              onCarregarExemplos={() => carregarModelo(OFERTAS_EXEMPLO, INVESTIDOR_PADRAO)}
+            />
+
+            {comparacao ? (
+              // Contêiner: as colunas seguem esta área, inclusive na largura fixa de captura do PDF.
+              <div ref={areaResultado} className="@container grid min-w-0 gap-4">
+                <section className="grid gap-3" data-pdf-bloco>
+                  <Card size="sm">
+                    <CardHeader>
+                      <CardTitle>Resultado da comparação</CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-1.5 text-sm">
+                      {comparacao.resumo.map((frase) => (
+                        <p key={frase}>{frase}</p>
+                      ))}
+                    </CardContent>
+                  </Card>
+                  <CardsResultado resultados={comparacao.resultados} ranking={comparacao.ranking} />
+                </section>
+
+                <Card size="sm" data-pdf-bloco>
                   <CardHeader>
-                    <CardTitle>Resultado da comparação</CardTitle>
+                    <CardTitle>Tabela comparativa</CardTitle>
                   </CardHeader>
-                  <CardContent className="grid gap-1.5 text-sm">
-                    {comparacao.resumo.map((frase) => (
-                      <p key={frase}>{frase}</p>
-                    ))}
+                  <CardContent>
+                    <TabelaComparativa resultados={comparacao.resultados} />
                   </CardContent>
                 </Card>
-                <CardsResultado resultados={comparacao.resultados} ranking={comparacao.ranking} />
-              </section>
 
-              <Card size="sm" data-pdf-bloco>
-                <CardHeader>
-                  <CardTitle>Tabela comparativa</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <TabelaComparativa resultados={comparacao.resultados} />
-                </CardContent>
-              </Card>
+                <Graficos resultados={comparacao.resultados} evolucao={comparacao.evolucao} />
 
-              <Graficos resultados={comparacao.resultados} evolucao={comparacao.evolucao} />
-
-              <PremissasUsadas
-                premissas={premissasEfetivas}
-                investidor={investidor}
-                dataBase={dataBase}
-              />
-            </div>
-          ) : null}
+                <PremissasUsadas
+                  premissas={premissasEfetivas}
+                  investidor={investidor}
+                  dataBase={dataBase}
+                />
+              </div>
+            ) : null}
+          </div>
         </div>
+        )}
       </div>
-      )}
 
       {painelAberto ? (
         <button
           type="button"
           aria-label="Fechar parâmetros"
           tabIndex={-1}
-          className="fixed inset-0 z-20 bg-black/50 lg:hidden"
-          onClick={() => setPainelAberto(false)}
+          className={cn(
+            "fixed inset-0 z-20 bg-black/50 transition-opacity duration-200 animate-in fade-in-0 lg:hidden",
+            fechandoPainel && "opacity-0",
+          )}
+          onClick={() => alterarPainel(false)}
         />
       ) : null}
       <BarraNavegacao
         aba={aba}
         painelAberto={painelAberto}
         onAbaChange={irParaAba}
-        onPainelChange={setPainelAberto}
+        onPainelChange={alterarPainel}
       />
 
       <GuiaInicial

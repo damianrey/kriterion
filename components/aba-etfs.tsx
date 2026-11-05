@@ -26,6 +26,7 @@ import type { BaseEtfs, Etf, IdIndicadorEtf, MercadoEtfs, ResultadoEtf } from "@
 import { diasCorridos } from "@/lib/fixed-income/calendario";
 import { formatarBRL, formatarData, formatarPercentual, formatarUSD } from "@/lib/format";
 import { soDiferencas } from "@/lib/resumo-tabela";
+import { buscarJson } from "@/lib/buscar";
 import { cn } from "@/lib/utils";
 import { AjustePesos } from "./ajuste-pesos";
 import { CabecalhoPainel, classesPainelLateral, ID_PAINEL_PARAMETROS } from "./barra-navegacao";
@@ -35,6 +36,7 @@ import { COLUNAS_POR_OFERTA, MarcaSerie } from "./lista-ofertas";
 import { descreverRadar, letraDoIndicador, MiniRadar } from "./mini-radar";
 import { FiltroDiferencas, LinhaDeGrupo, ResumoTabela } from "./resumo-tabela";
 import { DataDosDados, MaisSobreOsDados } from "./data-dos-dados";
+import { EsqueletoResultado } from "./esqueleto";
 import { SeloAcao } from "./selo-acao";
 import { SimuladorAcoes } from "./simulador-acoes";
 
@@ -348,12 +350,8 @@ export function AbaEtfs({
 
   useEffect(() => {
     let ativo = true;
-    fetch(mercado.urlBase)
-      .then((resposta) => {
-        if (!resposta.ok) throw new Error(String(resposta.status));
-        return resposta.json();
-      })
-      .then((dados: BaseEtfs) => {
+    buscarJson<BaseEtfs>(mercado.urlBase)
+      .then((dados) => {
         if (ativo) setBase(dados);
       })
       .catch(() => {
@@ -547,6 +545,7 @@ export function AbaEtfs({
           </CardContent>
         </Card>
 
+        {!base && !erroBase && selecao.length >= MIN_OFERTAS ? <EsqueletoResultado /> : null}
         {comparacao && ordenados.length >= MIN_OFERTAS ? (
           <div ref={refResultado} className="@container grid min-w-0 gap-4">
             <section className="grid gap-3" data-pdf-bloco>
@@ -585,7 +584,7 @@ export function AbaEtfs({
                             type="button"
                             onClick={() => setDetalheTicker(etf.t)}
                             aria-label={`Nota ${pontuacao.nota} de 100. Ver como foi calculada`}
-                            className="group rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            className="group rounded-md text-left outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
                           >
                             <span className="text-4xl font-semibold tracking-tight">
                               {pontuacao.nota}
@@ -608,7 +607,7 @@ export function AbaEtfs({
                           type="button"
                           onClick={() => setDetalheTicker(etf.t)}
                           aria-label={`Abrir perfil de ${etf.t}. ${descreverRadar(pontuacao.contribuicoes)}`}
-                          className="shrink-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          className="shrink-0 rounded-md outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
                         >
                           <MiniRadar
                             ticker={etf.t}

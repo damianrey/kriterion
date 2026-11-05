@@ -99,7 +99,7 @@ function Opcoes<V extends string>({
       {pergunta.opcoes.map((opcao) => (
         <label
           key={opcao.valor}
-          className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-checked:border-primary has-checked:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+          className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-transform duration-150 active:scale-[0.99] has-checked:border-primary has-checked:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
         >
           <input
             type="radio"

@@ -224,3 +224,102 @@
   position: absolute;
   inset: -0.375rem -0.75rem;
 }
+
+/* Movimento: curva de desaceleração das folhas do iOS, usada nas entradas. */
+@theme {
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-saida: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes folha-entra {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* Sem "from": parte de onde o dedo deixou a folha. */
+@keyframes folha-sai {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* No celular, as janelas sobem de baixo, como as folhas do iOS. */
+@media (max-width: 639.98px) {
+  [data-slot="dialog-content"][data-open] {
+    animation: folha-entra 380ms var(--ease-ios);
+  }
+  [data-slot="dialog-content"][data-closed] {
+    animation: folha-sai 220ms var(--ease-saida) forwards;
+  }
+}
+
+/* Painel de ajustes do celular saindo: o React só o esconde depois desta animação. */
+@media (max-width: 1023.98px) {
+  [data-fechando] {
+    animation: folha-sai 220ms var(--ease-saida) forwards;
+  }
+}
+
+/* Com "Reduzir movimento" ligado no aparelho, tudo vira troca instantânea. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Barras da cascata da nota: crescem a partir da esquerda, uma depois da outra. */
+@keyframes barra-cresce {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Troca de abas (View Transitions, iOS 18 em diante): o conteúdo desliza do lado da aba
+   escolhida, e o resto da página fica parado. O nome só existe durante a troca. */
+@keyframes aba-entra-frente {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes aba-entra-tras {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes aba-sai {
+  to {
+    opacity: 0;
+  }
+}
+
+html[data-direcao-aba] .conteudo-aba {
+  view-transition-name: conteudo-aba;
+}
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(conteudo-aba) {
+  animation: none;
+}
+
+::view-transition-old(conteudo-aba) {
+  animation: aba-sai 160ms var(--ease-saida) both;
+}
+
+html[data-direcao-aba="frente"]::view-transition-new(conteudo-aba) {
+  animation: aba-entra-frente 300ms var(--ease-ios) both;
+}
+
+html[data-direcao-aba="tras"]::view-transition-new(conteudo-aba) {
+  animation: aba-entra-tras 300ms var(--ease-ios) both;
+}

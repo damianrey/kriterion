@@ -16,6 +16,7 @@ import { MAX_OFERTAS, MIN_OFERTAS, proximaCor } from "@/lib/estado";
 import { diasCorridos } from "@/lib/fixed-income/calendario";
 import type { Investidor } from "@/lib/fixed-income/types";
 import { formatarBRL, formatarData, formatarNumero, formatarPercentual } from "@/lib/format";
+import { buscarJson } from "@/lib/buscar";
 import { cn } from "@/lib/utils";
 import { DetalheNota, ListaAlertas, Selo } from "./cards-resultado";
 import { Ajuda, CampoNumero, CampoSelect } from "./campos";
@@ -26,6 +27,7 @@ import { COLUNAS_POR_OFERTA, MarcaSerie } from "./lista-ofertas";
 import { Alternador } from "./painel-investidor";
 import { descreverRadar, letraDoIndicador, MiniRadar } from "./mini-radar";
 import { DataDosDados, MaisSobreOsDados } from "./data-dos-dados";
+import { EsqueletoResultado } from "./esqueleto";
 import { SeloAcao } from "./selo-acao";
 import { SimuladorAcoes } from "./simulador-acoes";
 import { TabelaAcoes } from "./tabela-acoes";
@@ -156,12 +158,8 @@ export function AbaAcoes({
 
   useEffect(() => {
     let ativo = true;
-    fetch(mercado.urlBase)
-      .then((resposta) => {
-        if (!resposta.ok) throw new Error(String(resposta.status));
-        return resposta.json();
-      })
-      .then((dados: BaseAcoes) => {
+    buscarJson<BaseAcoes>(mercado.urlBase)
+      .then((dados) => {
         if (ativo) setBase(dados);
       })
       .catch(() => {
@@ -424,6 +422,7 @@ export function AbaAcoes({
           </CardContent>
         </Card>
 
+        {!base && !erroBase && selecao.length >= MIN_OFERTAS ? <EsqueletoResultado /> : null}
         {comparacao && ordenados.length >= MIN_OFERTAS ? (
           <div ref={refResultado} className="@container grid min-w-0 gap-4">
             <section className="grid gap-3" data-pdf-bloco>
@@ -463,7 +462,7 @@ export function AbaAcoes({
                             type="button"
                             onClick={() => setDetalheTicker(acao.t)}
                             aria-label={`Nota ${pontuacao.nota} de 100. Ver como foi calculada`}
-                            className="group rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            className="group rounded-md text-left outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
                           >
                             <span className="text-4xl font-semibold tracking-tight">
                               {pontuacao.nota}
@@ -489,7 +488,7 @@ export function AbaAcoes({
                           type="button"
                           onClick={() => setDetalheTicker(acao.t)}
                           aria-label={`Abrir radar de ${acao.t}. ${descreverRadar(pontuacao.contribuicoes)}`}
-                          className="shrink-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          className="shrink-0 rounded-md outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
                         >
                           <MiniRadar
                             ticker={acao.t}

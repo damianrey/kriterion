@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -28,6 +28,24 @@ import { formatarBRL, formatarMeses, formatarNumero } from "@/lib/format";
 import { MarcaSerie } from "./lista-ofertas";
 
 const corDaSerie = (cor: number) => `var(--serie-${cor + 1})`;
+const DURACAO_GRAFICO_MS = 500;
+
+/**
+ * Anima só a primeira exibição. Depois, mudar um parâmetro redesenha na hora: animar a cada
+ * ajuste cansaria a leitura. Também evita animação no meio da captura do PDF, que redimensiona
+ * os gráficos, e respeita o "Reduzir movimento" do aparelho.
+ */
+function useAnimarAoAparecer(): boolean {
+  const [animar, setAnimar] = useState(
+    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    if (!animar) return;
+    const tarefa = setTimeout(() => setAnimar(false), DURACAO_GRAFICO_MS + 400);
+    return () => clearTimeout(tarefa);
+  }, [animar]);
+  return animar;
+}
 const TEXTO_EIXO = { fill: "var(--eixo)", fontSize: 11 };
 
 function formatarCompacto(valor: number): string {
@@ -94,6 +112,7 @@ function Dica({
 }
 
 function GraficoValorLiquido({ resultados }: { resultados: ResultadoOferta[] }) {
+  const animar = useAnimarAoAparecer();
   const dados = [...resultados]
     .sort((a, b) => b.simulacao.valorLiquido - a.simulacao.valorLiquido)
     .map(({ oferta, simulacao }) => ({
@@ -114,7 +133,13 @@ function GraficoValorLiquido({ resultados }: { resultados: ResultadoOferta[] }) 
             axisLine={false}
             tickLine={false}
           />
-          <Bar dataKey="valor" radius={[0, 4, 4, 0]} isAnimationActive={false}>
+          <Bar
+            dataKey="valor"
+            radius={[0, 4, 4, 0]}
+            isAnimationActive={animar}
+            animationDuration={DURACAO_GRAFICO_MS}
+            animationEasing="ease-out"
+          >
             {dados.map(({ nome, cor }) => (
               <Cell key={nome} fill={corDaSerie(cor)} />
             ))}
@@ -138,6 +163,7 @@ function GraficoEvolucao({
   ofertas: readonly Oferta[];
   evolucao: PontoEvolucao[];
 }) {
+  const animar = useAnimarAoAparecer();
   const dados = evolucao.map(({ mes, valores }) => ({ mes, ...valores }));
   const nomes = Object.fromEntries(ofertas.map(({ id, nome }) => [id, nome]));
   return (
@@ -180,7 +206,9 @@ function GraficoEvolucao({
               strokeWidth={2}
               dot={false}
               activeDot={{ r: 4 }}
-              isAnimationActive={false}
+              isAnimationActive={animar}
+              animationDuration={DURACAO_GRAFICO_MS}
+              animationEasing="ease-out"
             />
           ))}
         </LineChart>
@@ -195,6 +223,7 @@ interface SerieRadar {
 }
 
 export function GraficoRadar({ resultados }: { resultados: SerieRadar[] }) {
+  const animar = useAnimarAoAparecer();
   const [estreito, setEstreito] = useState(false);
   const eixos = resultados[0]?.pontuacao.contribuicoes.map(({ id, rotulo }) => ({ id, rotulo })) ?? [];
   const dados = eixos.map(({ id, rotulo }) => ({
@@ -242,7 +271,9 @@ export function GraficoRadar({ resultados }: { resultados: SerieRadar[] }) {
               strokeWidth={2}
               fill={corDaSerie(oferta.cor)}
               fillOpacity={0.08}
-              isAnimationActive={false}
+              isAnimationActive={animar}
+              animationDuration={DURACAO_GRAFICO_MS}
+              animationEasing="ease-out"
             />
           ))}
         </RadarChart>
@@ -264,6 +295,7 @@ export function GraficoCenarios({
   /** O que entra em cada barra além da variação, como "dividendos". Null quando não há. */
   proventos: string | null;
 }) {
+  const animar = useAnimarAoAparecer();
   const dados = CENARIOS.map(({ id, rotulo }) => ({
     cenario: `${rotulo} (${parametros.variacoes[id] > 0 ? "+" : ""}${formatarNumero(parametros.variacoes[id], 1)}%)`,
     total: simulacao.finais[id],
@@ -306,7 +338,9 @@ export function GraficoCenarios({
                 stroke="var(--card)"
                 strokeWidth={2}
                 radius={i === itens.length - 1 ? [4, 4, 0, 0] : 0}
-                isAnimationActive={false}
+                isAnimationActive={animar}
+                animationDuration={DURACAO_GRAFICO_MS}
+                animationEasing="ease-out"
               >
                 {i === itens.length - 1 ? (
                   <LabelList

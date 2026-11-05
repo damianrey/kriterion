@@ -206,7 +206,7 @@ export function CardsResultado({
                     type="button"
                     onClick={() => setDetalheId(oferta.id)}
                     aria-label={`Nota ${pontuacao.nota} de 100. Ver como foi calculada`}
-                    className="group rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="group rounded-md text-left outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
                   >
                     <span className="text-4xl font-semibold tracking-tight">{pontuacao.nota}</span>
                     <span className="ml-1 text-xs text-muted-foreground underline underline-offset-2 group-hover:text-foreground">

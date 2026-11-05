@@ -27,6 +27,7 @@ import { diasCorridos } from "@/lib/fixed-income/calendario";
 import type { Investidor } from "@/lib/fixed-income/types";
 import { formatarBRL, formatarData, formatarNumero, formatarPercentual } from "@/lib/format";
 import { soDiferencas } from "@/lib/resumo-tabela";
+import { buscarJson } from "@/lib/buscar";
 import { cn } from "@/lib/utils";
 import { AjustePesos } from "./ajuste-pesos";
 import { CabecalhoPainel, classesPainelLateral, ID_PAINEL_PARAMETROS } from "./barra-navegacao";
@@ -37,6 +38,7 @@ import { descreverRadar, letraDoIndicador, MiniRadar } from "./mini-radar";
 import { Alternador } from "./painel-investidor";
 import { FiltroDiferencas, LinhaDeGrupo, ResumoTabela } from "./resumo-tabela";
 import { DataDosDados, MaisSobreOsDados } from "./data-dos-dados";
+import { EsqueletoResultado } from "./esqueleto";
 import { SeloAcao } from "./selo-acao";
 import { SimuladorAcoes } from "./simulador-acoes";
 
@@ -300,12 +302,8 @@ export function AbaFiis({
 
   useEffect(() => {
     let ativo = true;
-    fetch("/api/fiis")
-      .then((resposta) => {
-        if (!resposta.ok) throw new Error(String(resposta.status));
-        return resposta.json();
-      })
-      .then((dados: BaseFiis) => {
+    buscarJson<BaseFiis>("/api/fiis")
+      .then((dados) => {
         if (ativo) setBase(dados);
       })
       .catch(() => {
@@ -513,6 +511,7 @@ export function AbaFiis({
           </CardContent>
         </Card>
 
+        {!base && !erroBase && selecao.length >= MIN_OFERTAS ? <EsqueletoResultado /> : null}
         {comparacao && ordenados.length >= MIN_OFERTAS ? (
           <div ref={refResultado} className="@container grid min-w-0 gap-4">
             <section className="grid gap-3" data-pdf-bloco>
@@ -551,7 +550,7 @@ export function AbaFiis({
                             type="button"
                             onClick={() => setDetalheTicker(fii.t)}
                             aria-label={`Nota ${pontuacao.nota} de 100. Ver como foi calculada`}
-                            className="group rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            className="group rounded-md text-left outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
                           >
                             <span className="text-4xl font-semibold tracking-tight">
                               {pontuacao.nota}
@@ -574,7 +573,7 @@ export function AbaFiis({
                           type="button"
                           onClick={() => setDetalheTicker(fii.t)}
                           aria-label={`Abrir radar de ${fii.t}. ${descreverRadar(pontuacao.contribuicoes)}`}
-                          className="shrink-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          className="shrink-0 rounded-md outline-none transition-transform duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
                         >
                           <MiniRadar
                             ticker={fii.t}

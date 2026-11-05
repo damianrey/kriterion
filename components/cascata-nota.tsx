@@ -2,6 +2,14 @@ import type { Contribuicao } from "@/lib/engine/types";
 import { formatarNumero } from "@/lib/format";
 
 const MARCAS = [0, 25, 50, 75, 100];
+/** Cada barra começa um pouco depois da anterior: a soma aparece em menos de 0,6 s. */
+const ATRASO_POR_BARRA_MS = 40;
+
+/** Cresce da esquerda, depois das barras anteriores. "both" mantém a barra vazia até a vez dela. */
+const crescer = (ordem: number) => ({
+  transformOrigin: "left",
+  animation: `barra-cresce 320ms var(--ease-ios) ${ordem * ATRASO_POR_BARRA_MS}ms both`,
+});
 
 /** Linhas de grade discretas, para ler a posição de cada barra na escala de 0 a 100. */
 function Grade() {
@@ -49,7 +57,7 @@ export function CascataNota({
         faltou para o máximo do peso.
       </figcaption>
       <ol className="numeros-tabulares grid gap-1 text-xs">
-        {linhas.map(({ id, rotulo, inicio, pontos, maximo }) => (
+        {linhas.map(({ id, rotulo, inicio, pontos, maximo }, ordem) => (
           <li
             key={id}
             className="grid grid-cols-[minmax(0,7.5rem)_1fr_4.5rem] items-center gap-2 rounded-sm hover:bg-muted/50 sm:grid-cols-[minmax(0,10rem)_1fr_5rem]"
@@ -69,7 +77,12 @@ export function CascataNota({
               />
               <span
                 className="absolute inset-y-0 rounded-sm"
-                style={{ left: `${inicio}%`, width: `${pontos}%`, backgroundColor: corBarra }}
+                style={{
+                  left: `${inicio}%`,
+                  width: `${pontos}%`,
+                  backgroundColor: corBarra,
+                  ...crescer(ordem),
+                }}
               />
             </span>
             <span className="text-right text-muted-foreground">
@@ -84,7 +97,11 @@ export function CascataNota({
             <Grade />
             <span
               className="absolute inset-y-0 left-0 rounded-sm"
-              style={{ width: `${notaSemLimite}%`, backgroundColor: corBarra }}
+              style={{
+                width: `${notaSemLimite}%`,
+                backgroundColor: corBarra,
+                ...crescer(linhas.length),
+              }}
             />
             {limite !== null ? (
               <span
