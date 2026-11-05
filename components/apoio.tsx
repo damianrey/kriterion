@@ -50,6 +50,9 @@ export function Apoio() {
   return (
     <>
       {" "}
+      <span aria-hidden className="sm:hidden">
+        ·{" "}
+      </span>
       <button
         type="button"
         onClick={() => setAberto(true)}

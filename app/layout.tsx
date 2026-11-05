@@ -71,13 +71,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               iOS estica a página ao chegar no fim. A faixa do gesto de início usa só o necessário. */}
           <footer
             id={ID_RODAPE}
-            className="bottom-0 z-40 border-t bg-card px-4 py-2 text-center text-xs text-muted-foreground max-lg:fixed max-lg:inset-x-0 max-lg:px-3 max-lg:pt-1.5 max-lg:pb-[max(0.375rem,calc(env(safe-area-inset-bottom)-0.75rem))] max-lg:text-[11px] max-lg:leading-snug lg:sticky"
+            className="bottom-0 z-40 border-t bg-card px-4 py-2 text-center text-xs text-muted-foreground max-lg:fixed max-lg:inset-x-0 max-lg:px-3 max-lg:pt-1 max-lg:pb-(--faixa-gesto) max-lg:text-[11px] max-lg:leading-snug lg:sticky"
           >
-            Ferramenta educacional. Não constitui recomendação de investimento.
-            {/* Os cenários do simulador já repetem este aviso; nas telas estreitas, sai do rodapé. */}
+            {/* Nas telas estreitas, o aviso encurta para caber numa linha com o link de apoio. Os
+                cenários do simulador já repetem o aviso sobre as premissas. */}
+            <span className="sm:hidden">Não constitui recomendação de investimento</span>
             <span className="max-sm:hidden">
-              {" "}
-              Simulações baseadas em premissas que podem não se confirmar.
+              Ferramenta educacional. Não constitui recomendação de investimento. Simulações
+              baseadas em premissas que podem não se confirmar.
             </span>
             <Apoio />
           </footer>

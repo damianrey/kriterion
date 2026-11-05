@@ -16,7 +16,9 @@ export function MedidorRodape() {
     const medir = () => raiz.style.setProperty("--altura-aviso", `${rodape.offsetHeight}px`);
     medir();
     const observador = new ResizeObserver(medir);
-    observador.observe(rodape);
+    // Caixa da borda, não do conteúdo: o recuo da faixa do gesto (env(safe-area-inset-bottom))
+    // muda só o padding, às vezes depois da primeira medição, e a barra descia sobre o aviso.
+    observador.observe(rodape, { box: "border-box" });
     return () => {
       observador.disconnect();
       raiz.style.removeProperty("--altura-aviso");
