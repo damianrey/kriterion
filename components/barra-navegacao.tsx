@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useOptimistic, useRef, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useOptimistic, useRef, useState } from "react";
 import { Building2, ChartNoAxesCombined, Layers, PiggyBank, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Aba } from "@/lib/estado";
@@ -26,6 +26,35 @@ const ITENS = [
   Icone: typeof Layers;
   inclui: readonly Aba[];
 }>;
+
+/** Deslize lateral mínimo, em pixels, para trocar de aba. */
+const DESLIZE_MINIMO = 64;
+/** Acima disso, o gesto é lento demais para ser um deslize: a pessoa está lendo ou arrastando. */
+const DESLIZE_DURACAO_MAXIMA_MS = 600;
+/** Toques que começam rente às bordas são do sistema: voltar e avançar do Safari. */
+const MARGEM_DA_BORDA = 24;
+
+/**
+ * Onde o deslize não troca de aba: campos, controles que se arrastam, gráficos (o dedo percorre
+ * os pontos), janelas abertas e qualquer área que role para os lados.
+ */
+function deslizeReservado(alvo: EventTarget | null): boolean {
+  if (!(alvo instanceof Element)) return true;
+  if (
+    alvo.closest(
+      'input, textarea, select, [contenteditable="true"], [role="slider"], [role="dialog"], .recharts-wrapper, [data-sem-deslize]',
+    )
+  ) {
+    return true;
+  }
+  for (let no: Element | null = alvo; no && no !== document.body; no = no.parentElement) {
+    const { overflowX } = getComputedStyle(no);
+    if ((overflowX === "auto" || overflowX === "scroll") && no.scrollWidth > no.clientWidth + 1) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** O mesmo painel lateral do desktop vira uma folha sobre a tela no celular. */
 export function classesPainelLateral(aberto: boolean): string {
@@ -183,6 +212,56 @@ export function BarraNavegacao({
       mostrar({ aba: destino, painelAberto: false });
       onAbaChange(destino);
     });
+  // Deslizar o dedo para os lados troca de aba, na ordem da barra. Só no celular, onde a barra
+  // aparece, e com o painel de ajustes fechado.
+  const aoDeslizar = useEffectEvent((direcao: 1 | -1) => {
+    if (mostrada.painelAberto) return;
+    const atual = ITENS.findIndex(
+      ({ aba: destino, inclui }) =>
+        mostrada.aba === destino || (inclui as readonly Aba[]).includes(mostrada.aba),
+    );
+    const destino = ITENS[atual + direcao];
+    if (destino) irPara(destino.aba);
+  });
+  useEffect(() => {
+    const celular = window.matchMedia("(max-width: 1023.98px)");
+    let inicio: { x: number; y: number; tempo: number } | null = null;
+    const comecar = (evento: TouchEvent) => {
+      const toque = evento.touches[0];
+      inicio =
+        celular.matches &&
+        evento.touches.length === 1 &&
+        toque.clientX > MARGEM_DA_BORDA &&
+        toque.clientX < window.innerWidth - MARGEM_DA_BORDA &&
+        !deslizeReservado(evento.target)
+          ? { x: toque.clientX, y: toque.clientY, tempo: evento.timeStamp }
+          : null;
+    };
+    const terminar = (evento: TouchEvent) => {
+      if (!inicio) return;
+      const toque = evento.changedTouches[0];
+      const dx = toque.clientX - inicio.x;
+      const dy = toque.clientY - inicio.y;
+      const rapido = evento.timeStamp - inicio.tempo < DESLIZE_DURACAO_MAXIMA_MS;
+      inicio = null;
+      // Bem mais lateral que vertical: rolar a página na diagonal não troca de aba.
+      if (rapido && Math.abs(dx) >= DESLIZE_MINIMO && Math.abs(dx) > Math.abs(dy) * 2) {
+        aoDeslizar(dx < 0 ? 1 : -1);
+      }
+    };
+    const cancelar = () => {
+      inicio = null;
+    };
+    document.addEventListener("touchstart", comecar, { passive: true });
+    document.addEventListener("touchend", terminar, { passive: true });
+    document.addEventListener("touchcancel", cancelar, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", comecar);
+      document.removeEventListener("touchend", terminar);
+      document.removeEventListener("touchcancel", cancelar);
+    };
+  }, []);
+
   const indiceAtivo = mostrada.painelAberto
     ? ITENS.length
     : ITENS.findIndex(
