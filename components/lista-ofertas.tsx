@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { Copy, Download, Landmark, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Copy, Download, FlaskConical, Landmark, Pencil, Plus, Star, Trash2, Upload } from "lucide-react";
 import { PREFIXO_POPULAR, REFERENCIA_POPULARES } from "@/config/ofertas-populares";
 import { descreverLiquidez, descreverPrazo, descreverTaxa } from "@/config/rotulos";
 import { Badge } from "@/components/ui/badge";
@@ -72,10 +72,11 @@ export function ListaOfertas({
           </span>
         </CardTitle>
         <CardAction className="flex flex-wrap justify-end gap-1">
-          <Button variant="ghost" size="sm" onClick={() => entrada.current?.click()}>
+          {/* Contorno em vez de "ghost": sem o passar do mouse, no celular, o botão sumia no fundo. */}
+          <Button variant="outline" size="sm" onClick={() => entrada.current?.click()}>
             <Upload /> Importar
           </Button>
-          <Button variant="ghost" size="sm" disabled={ofertas.length === 0} onClick={onExportar}>
+          <Button variant="outline" size="sm" disabled={ofertas.length === 0} onClick={onExportar}>
             <Download /> Exportar
           </Button>
           <Button variant="outline" size="sm" disabled={cheia} onClick={onAdicionarTesouro}>
@@ -176,13 +177,13 @@ export function ListaOfertas({
             mínima não foram confirmados.
           </p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           Carregar modelo:
-          <Button variant="link" size="xs" className="px-1" onClick={onCarregarPopulares}>
-            Ofertas conhecidas
+          <Button variant="outline" size="sm" onClick={onCarregarPopulares}>
+            <Star /> Ofertas conhecidas
           </Button>
-          <Button variant="link" size="xs" className="px-1" onClick={onCarregarExemplos}>
-            Exemplos fictícios
+          <Button variant="outline" size="sm" onClick={onCarregarExemplos}>
+            <FlaskConical /> Exemplos fictícios
           </Button>
         </div>
       </CardContent>

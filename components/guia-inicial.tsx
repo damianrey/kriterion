@@ -170,11 +170,11 @@ export function GuiaInicial({
         )}
         <DialogFooter className="sm:justify-between">
           {passo > 0 ? (
-            <Button variant="ghost" onClick={() => setPasso(passo - 1)}>
+            <Button variant="outline" onClick={() => setPasso(passo - 1)}>
               <ArrowLeft /> Voltar
             </Button>
           ) : (
-            <Button variant="ghost" onClick={onFechar}>
+            <Button variant="outline" onClick={onFechar}>
               Pular
             </Button>
           )}
