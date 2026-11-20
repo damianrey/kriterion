@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       # Se a CVM ou a B3 falharem, ou a base vier ruim, o job para e o site segue com a base anterior.
       - run: npm run dados:acoes
+        # Os arquivos da CVM crescem a cada trimestre; o runner tem 7 GB ou mais, o Node só usa ~2 GB por padrão.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - run: npm run dados:etfs
       - run: npm run dados:fiis
       - run: npm run dados:tesouro

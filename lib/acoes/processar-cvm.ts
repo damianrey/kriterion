@@ -15,17 +15,38 @@ export interface Demonstracoes {
   dva: Linha[];
 }
 
-export function lerCsv(texto: string): Linha[] {
+/**
+ * Com `colunas`, fica só com elas e copia os textos longos: no V8, um pedaço de split()
+ * com 13+ caracteres segura o CSV inteiro na memória, e os da CVM somam gigabytes.
+ */
+export function lerCsv(
+  texto: string,
+  colunas?: readonly string[],
+  manter: (linha: Linha) => boolean = () => true,
+): Linha[] {
   const linhas = texto.split(/\r?\n/);
   const cabecalho = linhas[0].split(";");
+  const indices = cabecalho
+    .map((coluna, j) => [coluna, j] as const)
+    .filter(([coluna]) => !colunas || colunas.includes(coluna));
+  const copias = new Map<string, string>();
+  const copiar = (valor: string) => {
+    if (!colunas || valor.length < 13) return valor;
+    let copia = copias.get(valor);
+    if (copia === undefined) {
+      copia = JSON.parse(JSON.stringify(valor)) as string;
+      copias.set(copia, copia);
+    }
+    return copia;
+  };
   const saida: Linha[] = [];
   for (let i = 1; i < linhas.length; i++) {
     if (!linhas[i]) continue;
     const campos = linhas[i].split(";");
     const linha: Linha = {};
-    cabecalho.forEach((coluna, j) => {
-      linha[coluna] = campos[j] ?? "";
-    });
+    for (const [coluna, j] of indices) linha[coluna] = campos[j] ?? "";
+    if (!manter(linha)) continue;
+    for (const [coluna] of indices) linha[coluna] = copiar(linha[coluna]);
     saida.push(linha);
   }
   return saida;

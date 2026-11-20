@@ -21,19 +21,33 @@ async function baixar(url) {
   return new Uint8Array(await resposta.arrayBuffer());
 }
 
-async function baixarZip(url, querArquivo) {
-  const arquivos = unzipSync(await baixar(url), { filter: ({ name }) => querArquivo(name) });
-  return Object.fromEntries(
-    Object.entries(arquivos).map(([nome, bytes]) => [nome, Buffer.from(bytes).toString("latin1")]),
-  );
+/**
+ * Descompacta e lê um arquivo por vez: descompactados, os ZIPs da CVM passam de 400 MB,
+ * e ter todos em texto ao mesmo tempo estourava a memória do GitHub Actions.
+ */
+async function baixarZip(url, querArquivo, ler = (texto) => texto) {
+  const zip = await baixar(url);
+  const nomes = [];
+  unzipSync(zip, {
+    filter: ({ name }) => {
+      if (querArquivo(name)) nomes.push(name);
+      return false;
+    },
+  });
+  const saida = {};
+  for (const nome of nomes) {
+    const bytes = unzipSync(zip, { filter: ({ name }) => name === nome })[nome];
+    saida[nome] = ler(Buffer.from(bytes).toString("latin1"), nome);
+  }
+  return saida;
 }
 
 /** Do ano mais recente ao mais antigo. O arquivo do ano novo só aparece ao longo de janeiro. */
-async function baixarAnos(montarUrl, anos, querArquivo) {
+async function baixarAnos(montarUrl, anos, querArquivo, ler) {
   const encontrados = [];
   for (const candidato of anos) {
     try {
-      encontrados.push(await baixarZip(montarUrl(candidato), querArquivo));
+      encontrados.push(await baixarZip(montarUrl(candidato), querArquivo, ler));
     } catch (erro) {
       if (!erro.message.startsWith("404")) throw erro;
     }
@@ -42,7 +56,7 @@ async function baixarAnos(montarUrl, anos, querArquivo) {
   return encontrados;
 }
 
-const textoDe = (arquivos, nome) => Object.entries(arquivos).find(([chave]) => nome.test(chave))?.[1];
+const arquivoDe = (arquivos, nome) => Object.entries(arquivos).find(([chave]) => nome.test(chave))?.[1];
 
 function agrupar(linhas, chave) {
   const grupos = new Map();
@@ -55,13 +69,38 @@ function agrupar(linhas, chave) {
 }
 
 const RX_DEMONSTRACAO = /_(DRE|BPA|BPP|DFC_MI|DFC_MD|DVA)_(con|ind)_\d{4}\.csv$/;
+// Só as colunas que processar-cvm.ts lê.
+const COLUNAS_DEMONSTRACAO = [
+  "CNPJ_CIA",
+  "DT_REFER",
+  "VERSAO",
+  "DT_INI_EXERC",
+  "DT_FIM_EXERC",
+  "ORDEM_EXERC",
+  "ESCALA_MOEDA",
+  "CD_CONTA",
+  "DS_CONTA",
+  "VL_CONTA",
+];
 
-/** Fica só com o que interessa: abaixo disso, estes CSVs ocupam centenas de MB. */
-function lerDemonstracoes(arquivos) {
+/**
+ * Fica só com as empresas que têm ação ON ou PN e com as colunas usadas: inteiros,
+ * estes CSVs viram milhões de linhas e passam dos 2 GB de memória do Node.
+ */
+function leitorCvm(cnpjs) {
+  const listada = (linha) => cnpjs.has(linha.CNPJ_CIA);
+  return (texto, nome) =>
+    RX_DEMONSTRACAO.test(nome)
+      ? agrupar(lerCsv(texto, COLUNAS_DEMONSTRACAO, listada), "CNPJ_CIA")
+      : lerCsv(texto, undefined, listada);
+}
+
+/** Chaveia as demonstrações lidas por tipo e versão: `DRE_con`, `BPA_ind`... */
+function porDemonstracao(arquivos) {
   const saida = {};
-  for (const [nome, texto] of Object.entries(arquivos)) {
+  for (const [nome, grupos] of Object.entries(arquivos)) {
     const achado = RX_DEMONSTRACAO.exec(nome);
-    if (achado) saida[`${achado[1]}_${achado[2]}`] = agrupar(lerCsv(texto), "CNPJ_CIA");
+    if (achado) saida[`${achado[1]}_${achado[2]}`] = grupos;
   }
   return saida;
 }
@@ -126,38 +165,13 @@ const fcas = await baixarAnos(
   anosCorrentes,
   (nome) => /fca_cia_aberta_(geral|valor_mobiliario)_/.test(nome),
 );
-// O DFP do ano anterior só fica completo em abril; até lá, algumas empresas usam o de dois anos atrás.
-// O do ano corrente traz quem fecha o exercício fora de dezembro, como São Martinho e Camil.
-const dfps = (
-  await baixarAnos(
-    (candidato) => `${CVM}/DFP/DADOS/dfp_cia_aberta_${candidato}.zip`,
-    [ano, ano - 1, ano - 2],
-    (arquivo) => RX_DEMONSTRACAO.test(arquivo.name ?? arquivo),
-  )
-).map(lerDemonstracoes);
-const arquivosItr = await baixarAnos(
-  (candidato) => `${CVM}/ITR/DADOS/itr_cia_aberta_${candidato}.zip`,
-  anosCorrentes,
-  (nome) => RX_DEMONSTRACAO.test(nome) || /composicao_capital/.test(nome),
-);
-const itrs = arquivosItr.map(lerDemonstracoes);
-
-console.log("Baixando cotações da B3...");
-const pregoes = await ultimosPregoes();
-const ultimoPregao = pregoes[0];
 
 // Do mais antigo ao mais novo: o cadastro mais recente prevalece, e o ano novo ainda parcial só completa.
 const fcasCronologicos = fcas.toReversed();
 const geral = new Map(
-  fcasCronologicos.flatMap((fca) => lerCsv(textoDe(fca, /geral/)).map((l) => [l.CNPJ_Companhia, l])),
+  fcasCronologicos.flatMap((fca) => lerCsv(arquivoDe(fca, /geral/)).map((l) => [l.CNPJ_Companhia, l])),
 );
-const valoresMobiliarios = fcasCronologicos.flatMap((fca) => lerCsv(textoDe(fca, /valor_mobiliario/)));
-
-const capitalPorCnpj = new Map();
-for (const linha of arquivosItr.flatMap((arquivos) => lerCsv(textoDe(arquivos, /composicao_capital/)))) {
-  const atual = capitalPorCnpj.get(linha.CNPJ_CIA);
-  if (!atual || linha.DT_REFER > atual.DT_REFER) capitalPorCnpj.set(linha.CNPJ_CIA, linha);
-}
+const valoresMobiliarios = fcasCronologicos.flatMap((fca) => lerCsv(arquivoDe(fca, /valor_mobiliario/)));
 
 // Só ações ON e PN: uma unit reúne várias ações, e o preço não seria comparável ao LPA.
 const tickers = new Map();
@@ -166,6 +180,35 @@ for (const linha of valoresMobiliarios) {
   if (ticker && /^A..es (Ordin|Prefer)/.test(linha.Valor_Mobiliario) && !linha.Data_Fim_Negociacao) {
     tickers.set(ticker, linha.CNPJ_Companhia);
   }
+}
+const lerCvm = leitorCvm(new Set(tickers.values()));
+
+// O DFP do ano anterior só fica completo em abril; até lá, algumas empresas usam o de dois anos atrás.
+// O do ano corrente traz quem fecha o exercício fora de dezembro, como São Martinho e Camil.
+const dfps = (
+  await baixarAnos(
+    (candidato) => `${CVM}/DFP/DADOS/dfp_cia_aberta_${candidato}.zip`,
+    [ano, ano - 1, ano - 2],
+    (nome) => RX_DEMONSTRACAO.test(nome),
+    lerCvm,
+  )
+).map(porDemonstracao);
+const arquivosItr = await baixarAnos(
+  (candidato) => `${CVM}/ITR/DADOS/itr_cia_aberta_${candidato}.zip`,
+  anosCorrentes,
+  (nome) => RX_DEMONSTRACAO.test(nome) || /composicao_capital/.test(nome),
+  lerCvm,
+);
+const itrs = arquivosItr.map(porDemonstracao);
+
+console.log("Baixando cotações da B3...");
+const pregoes = await ultimosPregoes();
+const ultimoPregao = pregoes[0];
+
+const capitalPorCnpj = new Map();
+for (const linha of arquivosItr.flatMap((arquivos) => arquivoDe(arquivos, /composicao_capital/) ?? [])) {
+  const atual = capitalPorCnpj.get(linha.CNPJ_CIA);
+  if (!atual || linha.DT_REFER > atual.DT_REFER) capitalPorCnpj.set(linha.CNPJ_CIA, linha);
 }
 
 const acoes = [];
