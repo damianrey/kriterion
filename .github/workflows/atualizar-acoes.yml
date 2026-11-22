@@ -24,6 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # O Tesouro tem workflow próprio (atualizar-tesouro.yml), com várias janelas por dia.
       # Cada base é independente: se uma fonte falhar ou a base vier ruim, o arquivo dela fica como
       # estava (o site segue com a anterior) e as demais ainda são publicadas. O job fica vermelho no fim.
       - id: acoes
@@ -38,24 +39,22 @@ jobs:
       - id: fiis
         continue-on-error: true
         run: npm run dados:fiis
-      - id: tesouro
-        continue-on-error: true
-        run: npm run dados:tesouro
       - run: npm test
       - name: Publicar a base nova
         run: |
-          if git diff --quiet -- data/acoes.json data/etfs.json data/fiis.json data/tesouro.json; then
+          if git diff --quiet -- data/acoes.json data/etfs.json data/fiis.json; then
             echo "Sem novidades."
             exit 0
           fi
           # A Vercel Hobby recusa deploys de autores de fora da conta em repositórios privados.
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
-          git add data/acoes.json data/etfs.json data/fiis.json data/tesouro.json
-          git commit -m "chore(dados): atualiza bases de ações, ETFs, FIIs e Tesouro"
+          git add data/acoes.json data/etfs.json data/fiis.json
+          git commit -m "chore(dados): atualiza bases de ações, ETFs e FIIs"
+          git pull --rebase
           git push
       - name: Falhar se alguma base não atualizou
-        if: ${{ always() && (steps.acoes.outcome == 'failure' || steps.etfs.outcome == 'failure' || steps.fiis.outcome == 'failure' || steps.tesouro.outcome == 'failure') }}
+        if: ${{ always() && (steps.acoes.outcome == 'failure' || steps.etfs.outcome == 'failure' || steps.fiis.outcome == 'failure') }}
         run: |
-          echo "Sem atualizar: acoes=${{ steps.acoes.outcome }} etfs=${{ steps.etfs.outcome }} fiis=${{ steps.fiis.outcome }} tesouro=${{ steps.tesouro.outcome }}"
+          echo "Sem atualizar: acoes=${{ steps.acoes.outcome }} etfs=${{ steps.etfs.outcome }} fiis=${{ steps.fiis.outcome }}"
           exit 1

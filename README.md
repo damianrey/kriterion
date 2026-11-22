@@ -97,11 +97,12 @@ O site pode ser instalado como app, sem loja de aplicativos. No iPhone, abra no 
 | Workflow | Quando roda | O que faz |
 | --- | --- | --- |
 | `verificar.yml` | A cada push na `main` e em pull requests | Tipos, lint, testes e build |
-| `atualizar-acoes.yml` | De terça a sábado, 6h17 | Ações, ETFs e FIIs da B3, e Tesouro Direto |
+| `atualizar-acoes.yml` | De terça a sábado, 6h17 | Ações, ETFs e FIIs da B3 |
+| `atualizar-tesouro.yml` | A cada 4 horas | Tesouro Direto (o site às vezes recusa o GitHub; basta uma janela livre por dia) |
 | `atualizar-acoes-eua.yml` | Terças e sextas, 7h47 | Ações dos EUA |
 | `atualizar-etfs-eua.yml` | Quartas, 8h17 | ETFs dos EUA |
 
-Se uma fonte falhar ou a base vier incompleta, o workflow para antes de publicar, e o site segue com a base anterior. A Vercel Hobby permite apenas uso não comercial.
+Se uma fonte falhar ou a base vier incompleta, aquela base não é publicada e o site segue com a anterior; as demais bases do mesmo workflow ainda são publicadas. A Vercel Hobby permite apenas uso não comercial.
 
 ## Fontes e licenças dos dados
 

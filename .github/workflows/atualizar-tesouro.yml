@@ -1,0 +1,43 @@
+name: Atualizar dados do Tesouro
+
+on:
+  schedule:
+    # A cada 4 horas: o site do Tesouro Transparente às vezes recusa os servidores do GitHub,
+    # e basta uma janela livre por dia. Sem novidade, a execução termina sem commit.
+    - cron: "23 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-acoes
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Se o site falhar ou a base vier ruim, o site segue com a base anterior até a próxima janela.
+      - run: npm run dados:tesouro
+      - run: npx vitest run lib/tesouro
+      - name: Publicar a base nova
+        run: |
+          if git diff --quiet -- data/tesouro.json; then
+            echo "Sem novidades."
+            exit 0
+          fi
+          # A Vercel Hobby recusa deploys de autores de fora da conta em repositórios privados.
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add data/tesouro.json
+          git commit -m "chore(dados): atualiza base do Tesouro"
+          git pull --rebase
+          git push
