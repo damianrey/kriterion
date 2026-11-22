@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { ETFS_EUA_PADRAO } from "../config/etfs-padrao.ts";
 import { ETFS_EUA, TAXAS_EUA_CONFERIDAS_EM } from "../config/etfs-eua.ts";
-import { lerFalhasDeEntrega } from "../lib/acoes-eua/processar-sec.ts";
+import { lerFalhasDeEntrega, problemaNaDataDosPrecos } from "../lib/acoes-eua/processar-sec.ts";
 import { problemaNaBaseEtfs } from "../lib/etfs/processar-b3.ts";
 import {
   chaveDoCik,
@@ -178,15 +178,16 @@ for (const etf of ETFS_EUA) {
   });
 }
 
-const problema = problemaNaBaseEtfs(
-  etfs.map(({ t }) => t),
-  ETFS_EUA_PADRAO.map(({ ticker }) => ticker),
-);
-if (problema) throw new Error(`Base recusada, a anterior foi mantida: ${problema}.`);
-
 const dataCotacao = etfs.reduce((maior, { dataPreco }) => (dataPreco > maior ? dataPreco : maior), "");
 const destino = join(RAIZ, "data", "etfs-eua.json");
 const anterior = existsSync(destino) ? JSON.parse(readFileSync(destino, "utf8")) : null;
+const problema =
+  problemaNaBaseEtfs(
+    etfs.map(({ t }) => t),
+    ETFS_EUA_PADRAO.map(({ ticker }) => ticker),
+    anterior?.etfs.length ?? 0,
+  ) ?? problemaNaDataDosPrecos(dataCotacao, new Date());
+if (problema) throw new Error(`Base recusada, a anterior foi mantida: ${problema}.`);
 if (anterior?.dataCotacao === dataCotacao && JSON.stringify(anterior.etfs) === JSON.stringify(etfs)) {
   console.log("Nada mudou desde a última atualização.");
   process.exit(0);

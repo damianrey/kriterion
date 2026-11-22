@@ -29,8 +29,19 @@ export function lerPatrimonios(texto: string): Map<string, PatrimonioCvm> {
   return patrimonios;
 }
 
-export function problemaNaBaseEtfs(tickers: readonly string[], obrigatorios: readonly string[]) {
+const MAIOR_QUEDA_ACEITA = 0.3;
+
+/** Motivo para não publicar uma base nova: é melhor manter a anterior que publicar uma quebrada. */
+export function problemaNaBaseEtfs(
+  tickers: readonly string[],
+  obrigatorios: readonly string[],
+  quantidadeAnterior = 0,
+) {
   const ausente = obrigatorios.find((ticker) => !tickers.includes(ticker));
   if (ausente) return `sem ${ausente}`;
-  return tickers.length < MINIMO_NA_BASE ? `só ${tickers.length} ETFs` : null;
+  if (tickers.length < MINIMO_NA_BASE) return `só ${tickers.length} ETFs`;
+  if (tickers.length < quantidadeAnterior * (1 - MAIOR_QUEDA_ACEITA)) {
+    return `caiu de ${quantidadeAnterior} para ${tickers.length} ETFs`;
+  }
+  return null;
 }

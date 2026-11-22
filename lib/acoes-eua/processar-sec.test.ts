@@ -6,6 +6,7 @@ import {
   dividaBruta,
   lerFalhasDeEntrega,
   mesclarFatos,
+  problemaNaDataDosPrecos,
   quantidadeDeAcoes,
   saiDaBase,
   simboloNasFalhas,
@@ -357,5 +358,22 @@ describe("base gerada em data/acoes-eua.json", () => {
       // Sem limite superior: recompras deixam várias empresas com patrimônio quase nulo.
       if (patrimonio > 0) expect((preco * quantidade) / patrimonio).toBeGreaterThan(0.02);
     }
+  });
+});
+
+describe("problemaNaDataDosPrecos", () => {
+  const hoje = new Date("2026-11-22T12:00:00Z");
+
+  it("aceita preços recentes", () => {
+    expect(problemaNaDataDosPrecos("2026-11-13", hoje)).toBeNull();
+    expect(problemaNaDataDosPrecos("2026-10-15", hoje)).toBeNull();
+  });
+
+  it("recusa preços de semanas atrás, ainda que todos concordem entre si", () => {
+    expect(problemaNaDataDosPrecos("2026-09-30", hoje)).toContain("dias atrás");
+  });
+
+  it("recusa a falta de data", () => {
+    expect(problemaNaDataDosPrecos("", hoje)).toBe("sem data de preços");
   });
 });

@@ -173,6 +173,13 @@ describe("informes da CVM", () => {
     expect(problemaNaBaseFiis(["AAAA11"], ["HGLG11"])).toContain("HGLG11");
     expect(problemaNaBaseFiis(["HGLG11"], ["HGLG11"])).toContain("só 1");
   });
+
+  it("recusa uma base que encolheu mais de 30% frente à anterior", () => {
+    const base = Array.from({ length: 100 }, (_, i) => `FII${i}11`);
+    expect(problemaNaBaseFiis(base, [], 100)).toBeNull();
+    expect(problemaNaBaseFiis(base.slice(0, 80), [], 100)).toBeNull();
+    expect(problemaNaBaseFiis(base.slice(0, 60), [], 100)).toContain("caiu de 100 para 60");
+  });
 });
 
 describe("base gerada", () => {

@@ -215,6 +215,9 @@ describe("arquivos da B3 e da CVM", () => {
   it("recusa base incompleta", () => {
     expect(problemaNaBaseEtfs(["AAAA11"], ["BOVA11"])).toContain("BOVA11");
     expect(problemaNaBaseEtfs(["BOVA11"], ["BOVA11"])).toContain("só 1");
+    const base = Array.from({ length: 100 }, (_, i) => `ETF${i}11`);
+    expect(problemaNaBaseEtfs(base, [], 100)).toBeNull();
+    expect(problemaNaBaseEtfs(base.slice(0, 60), [], 100)).toContain("caiu de 100 para 60");
   });
 });
 

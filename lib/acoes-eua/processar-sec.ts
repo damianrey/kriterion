@@ -390,3 +390,15 @@ export function lerFalhasDeEntrega(texto: string, precos = new Map<string, Preco
 export function simboloNasFalhas(ticker: string): string {
   return ticker.replace(/[-.]/g, "");
 }
+
+const PRECO_VELHO_DIAS = 45;
+
+/**
+ * A defasagem entre preços é medida contra o arquivo mais novo da SEC. Se a própria SEC parar
+ * de publicar, tudo parece em dia: compara a data mais recente com hoje.
+ */
+export function problemaNaDataDosPrecos(dataMaisRecente: string, hoje: Date): string | null {
+  const idade = Math.round((hoje.getTime() - Date.parse(dataMaisRecente)) / DIA);
+  if (!dataMaisRecente || Number.isNaN(idade)) return "sem data de preços";
+  return idade > PRECO_VELHO_DIAS ? `preços de ${dataMaisRecente}, ${idade} dias atrás` : null;
+}

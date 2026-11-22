@@ -167,8 +167,19 @@ export function cnpjPorIsin(informes: Iterable<InformeFii>) {
   return (isin: string) => exatos.get(isin) ?? raizes.get(isin.slice(0, 9)) ?? null;
 }
 
-export function problemaNaBaseFiis(tickers: readonly string[], obrigatorios: readonly string[]) {
+const MAIOR_QUEDA_ACEITA = 0.3;
+
+/** Motivo para não publicar uma base nova: é melhor manter a anterior que publicar uma quebrada. */
+export function problemaNaBaseFiis(
+  tickers: readonly string[],
+  obrigatorios: readonly string[],
+  quantidadeAnterior = 0,
+) {
   const ausente = obrigatorios.find((ticker) => !tickers.includes(ticker));
   if (ausente) return `sem ${ausente}`;
-  return tickers.length < MINIMO_NA_BASE ? `só ${tickers.length} FIIs` : null;
+  if (tickers.length < MINIMO_NA_BASE) return `só ${tickers.length} FIIs`;
+  if (tickers.length < quantidadeAnterior * (1 - MAIOR_QUEDA_ACEITA)) {
+    return `caiu de ${quantidadeAnterior} para ${tickers.length} FIIs`;
+  }
+  return null;
 }

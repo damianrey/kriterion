@@ -10,6 +10,7 @@ import {
   calcularFundamentosSec,
   lerFalhasDeEntrega,
   mesclarFatos,
+  problemaNaDataDosPrecos,
   saiDaBase,
   simboloNasFalhas,
   valorDeMercadoPlausivel,
@@ -187,11 +188,12 @@ const maiores = acoes
 const destino = join(RAIZ, "data", "acoes-eua.json");
 const anterior = existsSync(destino) ? JSON.parse(readFileSync(destino, "utf8")) : null;
 console.log("Maiores descartadas:", descartadas.slice(0, 30).join(" "));
-const problema = problemaNaBase(
-  maiores.map(({ t }) => t),
-  anterior?.acoes.length ?? 0,
-  ACOES_EUA_PADRAO.map(({ ticker }) => ticker),
-);
+const problema =
+  problemaNaBase(
+    maiores.map(({ t }) => t),
+    anterior?.acoes.length ?? 0,
+    ACOES_EUA_PADRAO.map(({ ticker }) => ticker),
+  ) ?? problemaNaDataDosPrecos(dataMaisRecente, new Date());
 if (problema) throw new Error(`Base recusada, a anterior foi mantida: ${problema}.`);
 
 if (

@@ -66,14 +66,15 @@ for (const etf of ETFS_B3) {
   });
 }
 
+const destino = join(RAIZ, "data", "etfs.json");
+const anterior = existsSync(destino) ? JSON.parse(readFileSync(destino, "utf8")) : null;
 const problema = problemaNaBaseEtfs(
   etfs.map(({ t }) => t),
   ETFS_PADRAO.map(({ ticker }) => ticker),
+  anterior?.etfs.length ?? 0,
 );
 if (problema) throw new Error(`Base recusada, a anterior foi mantida: ${problema}.`);
 
-const destino = join(RAIZ, "data", "etfs.json");
-const anterior = existsSync(destino) ? JSON.parse(readFileSync(destino, "utf8")) : null;
 if (
   anterior?.dataCotacao === pregoes[0].iso &&
   JSON.stringify(anterior.etfs) === JSON.stringify(etfs)

@@ -120,14 +120,15 @@ for (const [ticker, cotacao] of pregoes[0].cotacoes) {
 }
 fiis.sort((a, b) => a.t.localeCompare(b.t));
 
+const destino = join(RAIZ, "data", "fiis.json");
+const anterior = existsSync(destino) ? JSON.parse(readFileSync(destino, "utf8")) : null;
 const problema = problemaNaBaseFiis(
   fiis.map(({ t }) => t),
   FIIS_PADRAO.map(({ ticker }) => ticker),
+  anterior?.fiis.length ?? 0,
 );
 if (problema) throw new Error(`Base recusada, a anterior foi mantida: ${problema}.`);
 
-const destino = join(RAIZ, "data", "fiis.json");
-const anterior = existsSync(destino) ? JSON.parse(readFileSync(destino, "utf8")) : null;
 if (anterior?.dataCotacao === pregoes[0].iso && JSON.stringify(anterior.fiis) === JSON.stringify(fiis)) {
   console.log("Nada mudou desde a última atualização.");
   process.exit(0);
