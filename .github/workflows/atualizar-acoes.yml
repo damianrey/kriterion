@@ -24,14 +24,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Se a CVM ou a B3 falharem, ou a base vier ruim, o job para e o site segue com a base anterior.
-      - run: npm run dados:acoes
+      # Cada base é independente: se uma fonte falhar ou a base vier ruim, o arquivo dela fica como
+      # estava (o site segue com a anterior) e as demais ainda são publicadas. O job fica vermelho no fim.
+      - id: acoes
+        continue-on-error: true
+        run: npm run dados:acoes
         # Os arquivos da CVM crescem a cada trimestre; o runner tem 7 GB ou mais, o Node só usa ~2 GB por padrão.
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-      - run: npm run dados:etfs
-      - run: npm run dados:fiis
-      - run: npm run dados:tesouro
+      - id: etfs
+        continue-on-error: true
+        run: npm run dados:etfs
+      - id: fiis
+        continue-on-error: true
+        run: npm run dados:fiis
+      - id: tesouro
+        continue-on-error: true
+        run: npm run dados:tesouro
       - run: npm test
       - name: Publicar a base nova
         run: |
@@ -45,3 +54,8 @@ jobs:
           git add data/acoes.json data/etfs.json data/fiis.json data/tesouro.json
           git commit -m "chore(dados): atualiza bases de ações, ETFs, FIIs e Tesouro"
           git push
+      - name: Falhar se alguma base não atualizou
+        if: ${{ always() && (steps.acoes.outcome == 'failure' || steps.etfs.outcome == 'failure' || steps.fiis.outcome == 'failure' || steps.tesouro.outcome == 'failure') }}
+        run: |
+          echo "Sem atualizar: acoes=${{ steps.acoes.outcome }} etfs=${{ steps.etfs.outcome }} fiis=${{ steps.fiis.outcome }} tesouro=${{ steps.tesouro.outcome }}"
+          exit 1
