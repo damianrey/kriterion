@@ -186,6 +186,41 @@ describe("dividaBruta", () => {
     expect(dividaBruta(contas({ CommercialPaper: usd([fato(5, DATA)]) }), DATA)).toBe(325);
   });
 
+  it("não repete a parcela circulante já contida em DebtCurrent", () => {
+    // DebtCurrent (30) = parcela circulante (20) + empréstimos de curto prazo (10).
+    expect(dividaBruta(contas({ DebtCurrent: usd([fato(30, DATA)]) }), DATA)).toBe(330);
+    // Com LongTermDebt (já inclui os 20 circulantes), DebtCurrent não entra de novo.
+    expect(
+      dividaBruta(
+        contas({ LongTermDebt: usd([fato(320, DATA)]), DebtCurrent: usd([fato(30, DATA)]) }),
+        DATA,
+      ),
+    ).toBe(320);
+    expect(
+      dividaBruta(
+        contas({
+          LongTermDebt: usd([fato(320, DATA)]),
+          DebtCurrent: usd([fato(30, DATA)]),
+          ShortTermBorrowings: usd([fato(10, DATA)]),
+        }),
+        DATA,
+      ),
+    ).toBe(330);
+  });
+
+  it("não soma nada à dívida combinada de curto e longo prazo", () => {
+    expect(
+      dividaBruta(
+        contas({
+          DebtLongtermAndShorttermCombinedAmount: usd([fato(400, DATA)]),
+          ShortTermBorrowings: usd([fato(10, DATA)]),
+          DebtCurrent: usd([fato(30, DATA)]),
+        }),
+        DATA,
+      ),
+    ).toBe(400);
+  });
+
   it("aceita a nota anual, mas não um saldo antigo demais", () => {
     expect(
       dividaBruta(contas({ LongTermDebtNoncurrent: usd([fato(300, "2025-12-31")]) }), DATA),

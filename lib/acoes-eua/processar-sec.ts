@@ -84,12 +84,10 @@ const APLICACOES = [
   "MarketableSecuritiesCurrent",
   "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
 ];
-/** Nomes que já somam a parte circulante da dívida de longo prazo. */
-const DIVIDA_TOTAL = [
-  "DebtLongtermAndShorttermCombinedAmount",
-  "LongTermDebt",
-  "LongTermDebtAndCapitalLeaseObligations",
-];
+/** Soma tudo: longo prazo, parte circulante e empréstimos de curto prazo. */
+const DIVIDA_COMBINADA = ["DebtLongtermAndShorttermCombinedAmount"];
+/** Já soma a parte circulante da dívida de longo prazo, mas não os empréstimos de curto prazo. */
+const DIVIDA_TOTAL = ["LongTermDebt", "LongTermDebtAndCapitalLeaseObligations"];
 const DIVIDA_NAO_CIRCULANTE = [
   "LongTermDebtNoncurrent",
   "LongTermDebtAndCapitalLeaseObligationsNoncurrent",
@@ -105,7 +103,9 @@ const DIVIDA_CIRCULANTE = [
   "ConvertibleNotesPayableCurrent",
   "NotesPayableCurrent",
 ];
-const DIVIDA_CURTA = ["ShortTermBorrowings", "CommercialPaper", "DebtCurrent"];
+const DIVIDA_CURTA = ["ShortTermBorrowings", "CommercialPaper"];
+/** Todo o circulante: já inclui a parte circulante do longo prazo e os empréstimos de curto prazo. */
+const DIVIDA_CIRCULANTE_TOTAL = ["DebtCurrent"];
 const DIVIDENDOS = [
   "PaymentsOfDividendsCommonStock",
   "PaymentsOfDividends",
@@ -210,16 +210,21 @@ function somaDeSaldos(...valores: Array<number | null>): number | null {
   return presentes.length > 0 ? presentes.reduce((a, b) => a + b, 0) : null;
 }
 
-/** Null quando nenhuma conta de dívida existe: pode ser falta de dívida ou nome desconhecido. */
+/**
+ * Null quando nenhuma conta de dívida existe: pode ser falta de dívida ou nome desconhecido.
+ * Cada conta já inclui parte das outras (`DebtCurrent` traz a parcela circulante do longo prazo),
+ * então só entra o que o total escolhido não cobre.
+ */
 export function dividaBruta(contas: Contas | undefined, data: string): number | null {
+  const combinada = saldoNaData(contas, DIVIDA_COMBINADA, data);
+  if (combinada !== null) return combinada;
   const curta = somaDeSaldos(...DIVIDA_CURTA.map((tag) => saldoNaData(contas, [tag], data)));
   const total = saldoNaData(contas, DIVIDA_TOTAL, data);
   if (total !== null) return total + (curta ?? 0);
-  return somaDeSaldos(
-    saldoNaData(contas, DIVIDA_NAO_CIRCULANTE, data),
-    saldoNaData(contas, DIVIDA_CIRCULANTE, data),
-    curta,
-  );
+  const circulante =
+    saldoNaData(contas, DIVIDA_CIRCULANTE_TOTAL, data) ??
+    somaDeSaldos(saldoNaData(contas, DIVIDA_CIRCULANTE, data), curta);
+  return somaDeSaldos(saldoNaData(contas, DIVIDA_NAO_CIRCULANTE, data), circulante);
 }
 
 function liquidezImediata(contas: Contas | undefined, data: string): number {
