@@ -200,6 +200,23 @@ describe("calcularFundamentos", () => {
     expect(f.dividaLiquida).toBe(1_000_000);
   });
 
+  it("tira os não controladores do patrimônio, já que o lucro é só do controlador", () => {
+    const f = calcularFundamentos(
+      empresaComum({
+        bpp: [
+          linha("2.03", "Patrimônio Líquido Consolidado", 5_000, { DT_REFER: "2026-06-30" }),
+          linha("2.03.01", "Capital Social Realizado", 3_000, { DT_REFER: "2026-06-30" }),
+          linha("2.03.09", "Participação dos Acionistas Não Controladores", 800, {
+            DT_REFER: "2026-06-30",
+          }),
+        ],
+      }),
+      650,
+      20,
+    )!;
+    expect(f.patrimonio).toBe(4_200_000);
+  });
+
   it("dividendos ignoram não controladores", () => {
     expect(calcularFundamentos(empresaComum(), 650, 20)?.dividendosAno).toBe(300_000);
   });

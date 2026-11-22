@@ -282,6 +282,18 @@ export function problemaNaBase(
   return null;
 }
 
+/**
+ * O lucro do controlador pede o patrimônio do controlador: tirar a participação dos
+ * não controladores (2.03.xx) do patrimônio consolidado, senão o ROE sai baixo e o P/VP alto.
+ */
+function patrimonioParaOLucro(bpp: Linha[], total: number, lucroDoControlador: boolean): number {
+  if (!lucroDoControlador) return total;
+  const conta = acharConta(bpp, /^2\.03\.\d\d$/, /n[aã]o controlador/i);
+  const minoritarios = conta ? ultimoSaldo(bpp, conta) : undefined;
+  const controlador = minoritarios ? total - valor(minoritarios) : total;
+  return controlador > 0 ? controlador : total;
+}
+
 export type ResultadoFundamentos = Omit<FundamentosAcao, "t" | "nome" | "setor" | "preco" | "volume">;
 
 /** Fundamentos de uma empresa. Null se faltar lucro, patrimônio ou contagem de ações. */
@@ -307,18 +319,19 @@ export function calcularFundamentos(
   const lucro = dozeMeses(periodoLucro);
   const patrimonio = ultimoSaldo(bpp, contaPatrimonio);
   if (lucro === null || !patrimonio || !periodoLucro.anual) return null;
+  const pl = patrimonioParaOLucro(bpp, valor(patrimonio), contaControlador !== undefined);
 
   const acoes = resolverAcoes(
     quantidadeAcoes,
     valor(periodoLucro.anual),
     lucroPorAcao(dfpDre),
     preco,
-    valor(patrimonio),
+    pl,
   );
   if (!acoes) return null;
   // Última barreira: um número ausente é melhor que um valor de mercado absurdo.
-  if (valor(patrimonio) > 0) {
-    const razao = (acoes * preco) / valor(patrimonio);
+  if (pl > 0) {
+    const razao = (acoes * preco) / pl;
     if (razao < VALOR_PATRIMONIAL_PLAUSIVEL.min || razao > VALOR_PATRIMONIAL_PLAUSIVEL.max) return null;
   }
 
@@ -331,7 +344,7 @@ export function calcularFundamentos(
     lucro12m: lucro,
     receita12m: receita,
     ebit12m: ebit,
-    patrimonio: valor(patrimonio),
+    patrimonio: pl,
     dividaLiquida: financeiro ? null : dividaLiquida(bpa, bpp),
     dividendosAno: dividendosPagos(dfc) || dividendosDeclarados(dva),
     financeiro,
