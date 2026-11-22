@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { ACOES_PADRAO } from "../config/acoes-padrao.ts";
-import { calcularFundamentos, ehSeguradora, lerCotahist, lerCsv, problemaNaBase } from "../lib/acoes/processar-cvm.ts";
+import { acoesEquivalentes, calcularFundamentos,ehSeguradora, lerCotahist, lerCsv, problemaNaBase } from "../lib/acoes/processar-cvm.ts";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CVM = "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC";
@@ -223,11 +223,27 @@ for (const [ticker, cnpj] of tickers) {
   const quantidade = capital
     ? Number(capital.QT_ACAO_TOTAL_CAP_INTEGR) - Number(capital.QT_ACAO_TOTAL_TESOURO)
     : 0;
-  const fundamentos = calcularFundamentos(demonstracoesDe(cnpj, dfps, itrs), quantidade, cotacao.preco);
-  if (!fundamentos) {
+  const calculados = calcularFundamentos(demonstracoesDe(cnpj, dfps, itrs), quantidade, cotacao.preco);
+  if (!calculados) {
     descartes.semFundamentos++;
     continue;
   }
+  const classes = [...tickers]
+    .filter(([, dono]) => dono === cnpj)
+    .flatMap(([t]) => {
+      const c = ultimoPregao.cotacoes.get(t);
+      return c ? [{ ticker: t, preco: c.preco, volume: c.volume }] : [];
+    });
+  const fundamentos = {
+    ...calculados,
+    acoes: acoesEquivalentes(
+      calculados.acoes,
+      Number(capital.QT_ACAO_ORDIN_CAP_INTEGR) - Number(capital.QT_ACAO_ORDIN_TESOURO),
+      Number(capital.QT_ACAO_PREF_CAP_INTEGR) - Number(capital.QT_ACAO_PREF_TESOURO),
+      classes,
+      cotacao.preco,
+    ),
+  };
   const volumes = pregoes.map(({ cotacoes }) => cotacoes.get(ticker)?.volume ?? 0);
   const empresa = geral.get(cnpj);
   const nome = (empresa?.Nome_Empresarial ?? ticker).trim();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import base from "@/data/acoes.json";
 import {
+  acoesEquivalentes,
   calcularFundamentos,
   ehSeguradora,
   lerCotahist,
@@ -142,6 +143,37 @@ describe("resolverAcoes", () => {
 
   it("sem LPA e com as duas escalas plausíveis, não adivinha", () => {
     expect(resolverAcoes(1_000_000, 1e7, null, 10, 2e8)).toBeNull();
+  });
+});
+
+describe("acoesEquivalentes", () => {
+  const cotacoes = [
+    { ticker: "XXXX3", preco: 10, volume: 100 },
+    { ticker: "XXXX4", preco: 8, volume: 900 },
+    { ticker: "XXXX5", preco: 5, volume: 10 },
+  ];
+
+  it("soma o valor de cada classe ao preço dela", () => {
+    // 100 ON a 10 + 100 PN a 8 = 1.800; na PN (R$ 8), são 225 ações; na ON (R$ 10), 180.
+    expect(acoesEquivalentes(200, 100, 100, cotacoes, 8)).toBeCloseTo(225);
+    expect(acoesEquivalentes(200, 100, 100, cotacoes, 10)).toBeCloseTo(180);
+  });
+
+  it("mantém a escala informada (milhares) ao proporcionar", () => {
+    expect(acoesEquivalentes(200_000, 100, 100, cotacoes, 8)).toBeCloseTo(225_000);
+  });
+
+  it("usa a PN mais líquida e ignora a menos negociada", () => {
+    expect(acoesEquivalentes(200, 100, 100, cotacoes, 8)).toBeCloseTo(225);
+  });
+
+  it("mantém o total quando só há uma classe de ação", () => {
+    expect(acoesEquivalentes(200, 200, 0, cotacoes.slice(0, 1), 10)).toBe(200);
+    expect(acoesEquivalentes(200, 0, 200, cotacoes.slice(1, 2), 8)).toBe(200);
+  });
+
+  it("mantém o total quando uma das classes não tem cotação", () => {
+    expect(acoesEquivalentes(200, 100, 100, cotacoes.slice(1), 8)).toBe(200);
   });
 });
 

@@ -235,6 +235,35 @@ export function resolverAcoes(
   return plausiveis.length === 1 ? plausiveis[0] : null;
 }
 
+export interface CotacaoDeClasse {
+  ticker: string;
+  preco: number;
+  volume: number;
+}
+
+/**
+ * `acoesTotais` reúne todas as classes, mas o preço é de uma só: com ON e PN cotadas
+ * diferente, preço × total erra o valor de mercado. Devolve a quantidade de ações que,
+ * ao preço desta classe, dá o valor de mercado somado das classes (cada qual a seu preço).
+ * Sem as duas classes cotadas, mantém o total.
+ */
+export function acoesEquivalentes(
+  acoesTotais: number,
+  ordinarias: number,
+  preferenciais: number,
+  cotacoes: readonly CotacaoDeClasse[],
+  precoDaClasse: number,
+): number {
+  if (ordinarias <= 0 || preferenciais <= 0) return acoesTotais;
+  const maisLiquida = (rx: RegExp) =>
+    cotacoes.filter((c) => rx.test(c.ticker)).sort((a, b) => b.volume - a.volume)[0];
+  const on = maisLiquida(/3$/);
+  const pn = maisLiquida(/[4-8]$/);
+  if (!on || !pn) return acoesTotais;
+  const porAcao = acoesTotais / (ordinarias + preferenciais);
+  return (porAcao * (ordinarias * on.preco + preferenciais * pn.preco)) / precoDaClasse;
+}
+
 const MINIMO_DE_ACOES = 150;
 const MAIOR_QUEDA_ACEITA = 0.3;
 
