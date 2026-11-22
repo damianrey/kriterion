@@ -124,6 +124,9 @@ const MEDIA_ACOES = [
   "WeightedAverageNumberOfSharesOutstandingBasic",
 ];
 
+/** O último ano fechado termina até ~9 meses antes do balanço; além de 13, o dividendo não é mais atual. */
+const DIVIDENDO_VELHO_DIAS = 400;
+
 function dias(inicio: string, fim: string): number {
   return Math.round((Date.parse(fim) - Date.parse(inicio)) / DIA);
 }
@@ -278,9 +281,13 @@ export function quantidadeDeAcoes(fatos: FatosEmpresa, data: string): number | n
 }
 
 /** Ano fechado: em doze meses corridos, a data de pagamento pode contar cinco dividendos. */
-function dividendosDoAno(contas: Contas | undefined, acoes: number): number {
+function dividendosDoAno(contas: Contas | undefined, acoes: number, dataBalanco: string): number {
+  // Quem suspendeu os dividendos deixa de publicar a conta, e o último ano pago ficaria valendo para sempre.
   const anuais = (tags: readonly string[], unidade: string) =>
-    tags.flatMap((tag) => ultimoAno(fatosDe(contas, tag, unidade)) ?? []);
+    tags.flatMap((tag) => {
+      const ano = ultimoAno(fatosDe(contas, tag, unidade));
+      return ano && dias(ano.end, dataBalanco) <= DIVIDENDO_VELHO_DIAS ? [ano] : [];
+    });
   const maisRecente = (fatos: Fato[]) =>
     fatos.reduce<Fato | null>((a, b) => (!a || b.end > a.end ? b : a), null);
   const pagos = maisRecente(anuais(DIVIDENDOS, "USD"));
@@ -345,7 +352,7 @@ export function calcularFundamentosSec(
     patrimonio: patrimonio.valor,
     // Sem EBIT, a dívida não dá nota: só vale quando há caixa líquido.
     dividaLiquida: liquida !== null && (ebit12m !== null || liquida <= 0) ? liquida : null,
-    dividendosAno: dividendosDoAno(contas, acoes),
+    dividendosAno: dividendosDoAno(contas, acoes, dataBalanco),
     financeiro,
     dataBalanco,
   };

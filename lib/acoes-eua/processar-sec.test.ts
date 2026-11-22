@@ -155,6 +155,17 @@ describe("calcularFundamentosSec", () => {
     expect(g.dividendosAno).toBe(1_000);
   });
 
+  it("ignora dividendos de um ano fechado antigo demais para o balanço", () => {
+    // Pagou só em 2023: o último 10-K sem a conta deixou de contar, e o balanço é de 2026.
+    const antigo = (f: Fato) => ({ ...f, start: "2023-01-01", end: "2023-12-31", filed: "2023-12-31" });
+    const g = calcularFundamentosSec(
+      empresa({ PaymentsOfDividends: usd([antigo(fato(50, "2023-12-31", "2023-01-01", "10-K"))]) }),
+      3571,
+      "2026-10-31",
+    )!;
+    expect(g.dividendosAno).toBe(0);
+  });
+
   it("recusa balanço antigo demais", () => {
     expect(calcularFundamentosSec(empresa(), 3571, "2027-12-31")).toBeNull();
   });
