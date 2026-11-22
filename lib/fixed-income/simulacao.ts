@@ -66,7 +66,7 @@ function resolverResgate(oferta: Oferta, horizonteMeses: number, dataBase: strin
   const dataHorizonte = adicionarMeses(dataBase, horizonteMeses);
   const folga = diasCorridos(dataHorizonte, dataVencimento);
 
-  if (folga <= 0) {
+  if (folga <= F.aderencia.toleranciaDias) {
     return {
       situacao: "vence_no_horizonte" as SituacaoPrazo,
       dataVencimento,

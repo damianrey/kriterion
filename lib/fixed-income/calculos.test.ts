@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REGRAS_FISCAIS } from "@/config/regras-fiscais";
-import { adicionarMeses, diasUteis, ehDiaUtil, feriadosNacionais } from "./calendario";
+import { adicionarDias, adicionarMeses, diasUteis, ehDiaUtil, feriadosNacionais } from "./calendario";
 import { aplicarProjecao, mediaIpcaNoHorizonte, mediaSelicNoHorizonte } from "./projecao";
 import { fatorBruto, percentualDoCdi, simular, taxaDiariaCDI } from "./simulacao";
 import { aliquotaIOF, aliquotaIR, calcularTributos } from "./tributos";
@@ -190,6 +190,19 @@ describe("simulação", () => {
     );
     expect(s.situacao).toBe("bloqueado");
     expect(s.dataResgate).toBe(adicionarMeses(DATA_BASE, 24));
+  });
+
+  it("vencimento poucos dias depois do horizonte conta como vencimento no horizonte", () => {
+    const horizonte = adicionarMeses(DATA_BASE, 24);
+    const logo = adicionarDias(horizonte, 3);
+    const s = simular(oferta({ prazo: { tipo: "data", data: logo } }), investidor, PREMISSAS, DATA_BASE);
+    expect(s.situacao).toBe("vence_no_horizonte");
+    expect(s.venceAntesDoHorizonte).toBe(false);
+    expect(s.dataResgate).toBe(logo);
+    // Passada a tolerância, volta a bloquear.
+    const longe = adicionarDias(horizonte, 60);
+    const b = simular(oferta({ prazo: { tipo: "data", data: longe } }), investidor, PREMISSAS, DATA_BASE);
+    expect(b.situacao).toBe("bloqueado");
   });
 
   it("vencimento depois do horizonte com liquidez diária resgata no horizonte", () => {
