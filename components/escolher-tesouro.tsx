@@ -12,9 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { buscarJson } from "@/lib/buscar";
 import { inicioDasParcelas } from "@/lib/fixed-income/fluxos";
-import { formatarBRL, formatarData } from "@/lib/format";
-import type { BaseTesouro, TituloTesouro } from "@/lib/tesouro/types";
+import { formatarBRL, formatarData, formatarNumero } from "@/lib/format";
+import { posicaoDaTaxa } from "@/lib/tesouro/processar";
+import type { BaseTesouro, HistoricoTesouro, PosicaoDaTaxa, TituloTesouro } from "@/lib/tesouro/types";
 import { CarregandoAcessivel, Esqueleto } from "./esqueleto";
+import { GraficoHistoricoTaxa } from "./graficos";
 
 type Grupo = Pick<TituloTesouro, "indexador" | "fluxo"> & {
   rotulo: string;
@@ -83,6 +85,14 @@ function descreverPrazoTitulo({ fluxo, vencimento }: TituloTesouro): string {
 const formatarMesAno = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
 
+/** "Taxa maior que em 91% das semanas desde fev. de 2025": a taxa de hoje está alta ou baixa? */
+function descreverPosicao({ percentil, desde }: PosicaoDaTaxa): string {
+  const pct = Math.round(percentil * 100);
+  const periodo = `desde ${formatarMesAno(desde)}`;
+  if (pct >= 50) return `Taxa maior que em ${pct}% das semanas ${periodo}`;
+  return `Taxa menor que em ${100 - pct}% das semanas ${periodo}`;
+}
+
 /** Lista os títulos à venda no Tesouro Direto para entrar na comparação. */
 export function EscolherTesouro({
   aberto,
@@ -95,6 +105,9 @@ export function EscolherTesouro({
 }) {
   const [base, setBase] = useState<BaseTesouro | null>(null);
   const [erro, setErro] = useState(false);
+  // O histórico é opcional: se falhar, a lista sai sem ele.
+  const [historico, setHistorico] = useState<HistoricoTesouro | null>(null);
+  const [comGrafico, setComGrafico] = useState<string | null>(null);
 
   useEffect(() => {
     if (!aberto || base) return;
@@ -110,6 +123,19 @@ export function EscolherTesouro({
       ativo = false;
     };
   }, [aberto, base]);
+
+  useEffect(() => {
+    if (!aberto || historico) return;
+    let ativo = true;
+    buscarJson<HistoricoTesouro>("/api/tesouro/historico")
+      .then((dados) => {
+        if (ativo) setHistorico(dados);
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [aberto, historico]);
 
   return (
     <Dialog open={aberto} onOpenChange={(estaAberto) => !estaAberto && onFechar()}>
@@ -143,25 +169,56 @@ export function EscolherTesouro({
               if (titulos.length === 0) return null;
               const lista = (
                 <ul className="grid gap-2">
-                  {titulos.map((titulo) => (
-                    <li key={titulo.id}>
-                      <Button
-                        variant="outline"
-                        className="h-auto w-full justify-between gap-3 py-2 text-left whitespace-normal"
-                        onClick={() => onEscolher(titulo, base.dataBase)}
-                      >
-                        <span className="grid gap-0.5">
-                          <span className="font-medium">{titulo.nome}</span>
-                          <span className="text-xs font-normal text-muted-foreground">
-                            {descreverPrazoTitulo(titulo)} · mínimo de {formatarBRL(titulo.minimo)}
+                  {titulos.map((titulo) => {
+                    const serie = historico?.series[titulo.id];
+                    const posicao = posicaoDaTaxa(titulo.taxa, serie);
+                    const expandido = comGrafico === titulo.id;
+                    return (
+                      <li key={titulo.id} className="grid gap-1">
+                        <Button
+                          variant="outline"
+                          className="h-auto w-full justify-between gap-3 py-2 text-left whitespace-normal"
+                          onClick={() => onEscolher(titulo, base.dataBase)}
+                        >
+                          <span className="grid gap-0.5">
+                            <span className="font-medium">{titulo.nome}</span>
+                            <span className="text-xs font-normal text-muted-foreground">
+                              {descreverPrazoTitulo(titulo)} · mínimo de {formatarBRL(titulo.minimo)}
+                            </span>
+                            {posicao ? (
+                              <span className="text-xs font-normal text-muted-foreground">
+                                {descreverPosicao(posicao)}
+                              </span>
+                            ) : null}
                           </span>
-                        </span>
-                        <span className="numeros-tabulares shrink-0 text-sm">
-                          {descreverTaxa({ indexador, taxa: titulo.taxa })}
-                        </span>
-                      </Button>
-                    </li>
-                  ))}
+                          <span className="numeros-tabulares shrink-0 text-sm">
+                            {descreverTaxa({ indexador, taxa: titulo.taxa })}
+                          </span>
+                        </Button>
+                        {posicao && serie ? (
+                          <button
+                            type="button"
+                            className="justify-self-start rounded-sm text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                            aria-expanded={expandido}
+                            onClick={() => setComGrafico(expandido ? null : titulo.id)}
+                          >
+                            {expandido ? "Ocultar histórico" : "Ver histórico da taxa"}
+                          </button>
+                        ) : null}
+                        {posicao && serie && expandido ? (
+                          <div className="grid gap-1">
+                            <GraficoHistoricoTaxa serie={serie} taxaAtual={titulo.taxa} />
+                            <p className="text-xs text-muted-foreground">
+                              Mínima de {formatarNumero(posicao.minimo, 2)}%, mediana de{" "}
+                              {formatarNumero(posicao.mediana, 2)}% e máxima de{" "}
+                              {formatarNumero(posicao.maximo, 2)}% no período. A linha tracejada é a taxa
+                              de hoje. Taxa passada não indica a futura.
+                            </p>
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ul>
               );
               const cabecalho = (

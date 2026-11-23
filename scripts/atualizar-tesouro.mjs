@@ -1,9 +1,16 @@
-// Gera data/tesouro.json com taxas e preços do Tesouro Direto, do Tesouro Transparente (ODbL).
+// Gera data/tesouro.json com taxas e preços do Tesouro Direto e data/tesouro-historico.json com as
+// taxas semanais dos últimos anos, do Tesouro Transparente (ODbL).
 // Uso: npm run dados:tesouro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lerTitulos, problemaNaBaseTesouro, titulosAVenda } from "../lib/tesouro/processar.ts";
+import {
+  ANOS_DE_HISTORICO,
+  lerHistorico,
+  lerTitulos,
+  problemaNaBaseTesouro,
+  titulosAVenda,
+} from "../lib/tesouro/processar.ts";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CKAN = "https://www.tesourotransparente.gov.br/ckan/dataset";
@@ -39,6 +46,22 @@ const { dataBase, titulos } = lerTitulos(csvPrecos, chaves);
 const problema = problemaNaBaseTesouro(titulos);
 if (problema) throw new Error(`Base recusada, a anterior foi mantida: ${problema}.`);
 
+const hoje = new Date().toISOString().slice(0, 10);
+mkdirSync(join(RAIZ, "data"), { recursive: true });
+
+// O histórico tem arquivo próprio: o site só o busca ao abrir o gráfico.
+const destinoHistorico = join(RAIZ, "data", "tesouro-historico.json");
+const desde = `${Number(dataBase.slice(0, 4)) - ANOS_DE_HISTORICO}${dataBase.slice(4)}`;
+const series = lerHistorico(csvPrecos, new Set(titulos.map(({ id }) => id)), desde);
+const historicoAnterior = existsSync(destinoHistorico)
+  ? JSON.parse(readFileSync(destinoHistorico, "utf8"))
+  : null;
+if (JSON.stringify(historicoAnterior?.series) !== JSON.stringify(series)) {
+  writeFileSync(destinoHistorico, JSON.stringify({ geradoEm: hoje, series }));
+  const semanas = Object.values(series).reduce((total, serie) => total + serie.length, 0);
+  console.log(`${semanas} semanas de ${Object.keys(series).length} títulos em data/tesouro-historico.json.`);
+}
+
 const destino = join(RAIZ, "data", "tesouro.json");
 const anterior = existsSync(destino) ? JSON.parse(readFileSync(destino, "utf8")) : null;
 if (anterior?.dataBase === dataBase && JSON.stringify(anterior.titulos) === JSON.stringify(titulos)) {
@@ -46,10 +69,6 @@ if (anterior?.dataBase === dataBase && JSON.stringify(anterior.titulos) === JSON
   process.exit(0);
 }
 
-mkdirSync(dirname(destino), { recursive: true });
-writeFileSync(
-  destino,
-  JSON.stringify({ geradoEm: new Date().toISOString().slice(0, 10), dataBase, ultimaVenda, titulos }),
-);
+writeFileSync(destino, JSON.stringify({ geradoEm: hoje, dataBase, ultimaVenda, titulos }));
 console.log(`${titulos.length} títulos em data/tesouro.json, taxas de ${dataBase}.`);
 for (const { nome, taxa, minimo } of titulos) console.log(`  ${nome}: ${taxa}% (mínimo R$ ${minimo})`);

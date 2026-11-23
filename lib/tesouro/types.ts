@@ -28,3 +28,20 @@ export interface BaseTesouro {
   ultimaVenda: string;
   titulos: TituloTesouro[];
 }
+
+export interface HistoricoTesouro {
+  geradoEm: string;
+  /** Por id do título: [data ISO, taxa de compra em % a.a.], uma por semana, em ordem de data. */
+  series: Record<string, [string, number][]>;
+}
+
+/** Onde a taxa de hoje fica no histórico do título. */
+export interface PosicaoDaTaxa {
+  /** Fração (0 a 1) das semanas com taxa menor que a de hoje. */
+  percentil: number;
+  minimo: number;
+  maximo: number;
+  mediana: number;
+  /** Primeira data da série, em ISO. */
+  desde: string;
+}

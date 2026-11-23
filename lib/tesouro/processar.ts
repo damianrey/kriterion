@@ -1,5 +1,6 @@
 // Sem o alias "@/": este arquivo também é importado pelo script de atualização, fora do Next.
-import type { TituloTesouro } from "./types.ts";
+import { mediana, percentil } from "../estatistica.ts";
+import type { HistoricoTesouro, PosicaoDaTaxa, TituloTesouro } from "./types.ts";
 
 type Classificacao = Pick<TituloTesouro, "indexador" | "fluxo">;
 
@@ -81,6 +82,12 @@ function nomeDoTitulo(chave: string, { fluxo }: Classificacao, vencimento: strin
   return `${NOMES[chave]} ${anoDoNome}`;
 }
 
+/** Os títulos de pagamento único mantêm o id da primeira versão, como "ipca-2032-08-15". */
+function idDoTitulo({ indexador, fluxo }: Classificacao, vencimento: string): string {
+  const prefixo = fluxo === "unico" ? indexador : fluxo === "semestral" ? `${indexador}-semestral` : fluxo;
+  return `${prefixo}-${vencimento}`;
+}
+
 const ORDEM_FLUXO = ["unico", "semestral", "renda", "educa"];
 
 /** Preços e taxas de compra do dia mais recente, só dos títulos à venda. */
@@ -108,11 +115,8 @@ export function lerTitulos(
     .map(({ chave, vencimento, taxa, pu }) => {
       const classificacao = TIPOS_TESOURO[chave];
       const { indexador, fluxo } = classificacao;
-      // Os títulos de pagamento único mantêm o id da primeira versão, como "ipca-2032-08-15".
-      const prefixo =
-        fluxo === "unico" ? indexador : fluxo === "semestral" ? `${indexador}-semestral` : fluxo;
       return {
-        id: `${prefixo}-${vencimento}`,
+        id: idDoTitulo(classificacao, vencimento),
         nome: nomeDoTitulo(chave, classificacao, vencimento),
         indexador,
         fluxo,
@@ -141,4 +145,62 @@ export function problemaNaBaseTesouro(titulos: readonly TituloTesouro[]): string
       !titulos.some((titulo) => titulo.indexador === indexador && (titulo.fluxo ?? "unico") === "unico"),
   );
   return faltando.length > 0 ? `sem títulos ${faltando.join(", ")} à venda` : null;
+}
+
+/** Anos de histórico guardados para comparar a taxa de hoje. */
+export const ANOS_DE_HISTORICO = 5;
+
+/** Segunda-feira da semana da data ISO, para amostrar uma taxa por semana. */
+function semanaDe(data: string): string {
+  const dia = new Date(`${data}T00:00:00Z`);
+  dia.setUTCDate(dia.getUTCDate() - ((dia.getUTCDay() + 6) % 7));
+  return dia.toISOString().slice(0, 10);
+}
+
+/**
+ * Taxa de compra do último dia de cada semana, desde a data dada, só dos títulos com os ids
+ * pedidos (os que estão à venda). Séries em ordem de data.
+ */
+export function lerHistorico(
+  csvPrecos: string,
+  ids: ReadonlySet<string>,
+  desde: string,
+): HistoricoTesouro["series"] {
+  const porTitulo = new Map<string, Map<string, [string, number]>>();
+  for (const [tipo, vencimentoBr, dataBr, taxaCompra] of linhas(csvPrecos)) {
+    const classificacao = TIPOS_TESOURO[chaveDoTipo(tipo)];
+    if (!classificacao) continue;
+    const data = dataIso(dataBr);
+    if (data < desde) continue;
+    const id = idDoTitulo(classificacao, dataIso(vencimentoBr));
+    if (!ids.has(id)) continue;
+    const taxa = numero(taxaCompra);
+    if (!Number.isFinite(taxa)) continue;
+    let semanas = porTitulo.get(id);
+    if (!semanas) porTitulo.set(id, (semanas = new Map()));
+    const semana = semanaDe(data);
+    const atual = semanas.get(semana);
+    if (!atual || data > atual[0]) semanas.set(semana, [data, taxa]);
+  }
+  const series: HistoricoTesouro["series"] = {};
+  for (const id of [...porTitulo.keys()].sort()) {
+    series[id] = [...porTitulo.get(id)!.values()].sort((a, b) => a[0].localeCompare(b[0]));
+  }
+  return series;
+}
+
+/** Onde a taxa de hoje fica na série: null com menos de um ano (52 semanas) de dados. */
+export function posicaoDaTaxa(
+  taxaAtual: number,
+  serie: readonly (readonly [string, number])[] | undefined,
+): PosicaoDaTaxa | null {
+  if (!serie || serie.length < 52) return null;
+  const taxas = serie.map(([, taxa]) => taxa);
+  return {
+    percentil: percentil(taxaAtual, taxas)!,
+    minimo: Math.min(...taxas),
+    maximo: Math.max(...taxas),
+    mediana: mediana(taxas)!,
+    desde: serie[0][0],
+  };
 }

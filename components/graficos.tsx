@@ -430,3 +430,65 @@ export function Graficos({
     </div>
   );
 }
+
+/** Taxa de compra semanal de um título do Tesouro, com a de hoje como linha de referência. */
+export function GraficoHistoricoTaxa({
+  serie,
+  taxaAtual,
+}: {
+  serie: readonly (readonly [string, number])[];
+  taxaAtual: number;
+}) {
+  const animar = useAnimarAoAparecer();
+  const dados = serie.map(([data, taxa]) => ({ data, taxa }));
+  const formatarTaxa = (taxa: number) => `${formatarNumero(taxa, 2)}%`;
+  const formatarMes = (data: string) =>
+    new Date(`${data}T12:00:00Z`).toLocaleDateString("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" });
+  return (
+    <div className="h-40">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={dados} margin={{ left: 0, right: 8, top: 8 }}>
+          <CartesianGrid stroke="var(--grade)" vertical={false} />
+          <XAxis
+            dataKey="data"
+            tick={TEXTO_EIXO}
+            axisLine={{ stroke: "var(--grade)" }}
+            tickLine={false}
+            minTickGap={32}
+            tickFormatter={formatarMes}
+          />
+          <YAxis
+            tick={TEXTO_EIXO}
+            axisLine={false}
+            tickLine={false}
+            width={48}
+            domain={["auto", "auto"]}
+            tickFormatter={formatarTaxa}
+          />
+          <ReferenceLine y={taxaAtual} stroke="var(--eixo)" strokeDasharray="4 4" />
+          <Tooltip
+            content={({ active, payload, label }) => (
+              <Dica
+                active={active}
+                payload={payload as readonly ItemDica[] | undefined}
+                titulo={new Date(`${label}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC" })}
+                nomes={{ taxa: "Taxa de compra" }}
+                formatar={formatarTaxa}
+              />
+            )}
+          />
+          <Line
+            dataKey="taxa"
+            stroke="var(--serie-1)"
+            strokeWidth={2}
+            dot={false}
+            activeDot={{ r: 3 }}
+            isAnimationActive={animar}
+            animationDuration={DURACAO_GRAFICO_MS}
+            animationEasing="ease-out"
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

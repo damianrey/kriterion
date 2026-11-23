@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import base from "@/data/tesouro.json";
-import { lerTitulos, problemaNaBaseTesouro, titulosAVenda } from "./processar";
+import { lerHistorico, lerTitulos, posicaoDaTaxa, problemaNaBaseTesouro, titulosAVenda } from "./processar";
 
 const PRECOS = [
   "Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;PU Compra Manha;PU Venda Manha;PU Base Manha",
@@ -80,5 +80,49 @@ describe("Tesouro Direto", () => {
 
   it("a base gerada tem os três tipos à venda", () => {
     expect(problemaNaBaseTesouro(base.titulos as typeof titulos)).toBeNull();
+  });
+});
+
+describe("Histórico de taxas do Tesouro", () => {
+  const CABECALHO = PRECOS.split("\n")[0];
+  const csv = [
+    CABECALHO,
+    // Quarta, quinta e sexta da mesma semana: fica a de sexta.
+    "Tesouro IPCA+;15/08/2032;04/11/2026;7,70;7,80;1;1;1",
+    "Tesouro IPCA+;15/08/2032;05/11/2026;7,75;7,85;1;1;1",
+    "Tesouro IPCA+;15/08/2032;06/11/2026;7,80;7,90;1;1;1",
+    // Segunda da semana seguinte.
+    "Tesouro IPCA+;15/08/2032;09/11/2026;7,90;8,00;1;1;1",
+    // Antes do corte.
+    "Tesouro IPCA+;15/08/2032;30/12/2020;4,00;4,10;1;1;1",
+    // Fora dos ids pedidos e tipo desconhecido.
+    "Tesouro Selic;01/03/2027;06/11/2026;0,02;0,03;1;1;1",
+    "Tesouro IGPM+ com Juros Semestrais;01/01/2031;06/11/2026;7,80;7,92;1;1;1",
+    "Tesouro Renda+ Aposentadoria Extra;15/12/2049;06/11/2026;7,57;7,69;1;1;1",
+  ].join("\n");
+  const series = lerHistorico(csv, new Set(["ipca-2032-08-15", "renda-2049-12-15"]), "2021-01-01");
+
+  it("guarda a última taxa de cada semana, em ordem de data", () => {
+    expect(series["ipca-2032-08-15"]).toEqual([
+      ["2026-11-06", 7.8],
+      ["2026-11-09", 7.9],
+    ]);
+  });
+
+  it("ignora datas antes do corte, títulos fora da venda e tipos desconhecidos", () => {
+    expect(Object.keys(series)).toEqual(["ipca-2032-08-15", "renda-2049-12-15"]);
+    expect(series["renda-2049-12-15"]).toEqual([["2026-11-06", 7.57]]);
+  });
+
+  it("posiciona a taxa de hoje na série e pede ao menos um ano de dados", () => {
+    const serie = Array.from({ length: 100 }, (_, i) => [`2025-01-${i}`, 5 + i / 100] as [string, number]);
+    const posicao = posicaoDaTaxa(6, serie)!;
+    expect(posicao.percentil).toBe(1);
+    expect(posicao.minimo).toBe(5);
+    expect(posicao.maximo).toBeCloseTo(5.99);
+    expect(posicao.desde).toBe("2025-01-0");
+    expect(posicaoDaTaxa(4, serie)!.percentil).toBe(0);
+    expect(posicaoDaTaxa(6, serie.slice(0, 51))).toBeNull();
+    expect(posicaoDaTaxa(6, undefined)).toBeNull();
   });
 });
