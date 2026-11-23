@@ -12,6 +12,7 @@ import {
   type InformeFii,
   type MesFii,
 } from "./processar-cvm";
+import { medianasPorSegmento } from "./setor";
 import type { Fii } from "./types";
 
 function fii(parcial: Partial<Fii>): Fii {
@@ -197,5 +198,40 @@ describe("base gerada", () => {
       expect(patrimonio).toBeGreaterThan(0);
       expect(rendimento12m).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("medianas por segmento", () => {
+  // DY de 8% a 12% em Logística: rendimento de 8 a 12 sobre preço 100.
+  const logistica = [8, 9, 10, 11, 12].map((rendimento12m, i) =>
+    fii({ t: `LOG${i}11`, cnpj: `log-${i}`, rendimento12m }),
+  );
+  const base = [
+    ...logistica,
+    // Outra cota do mesmo fundo, menos negociada: não conta duas vezes.
+    fii({ t: "LOG012", cnpj: "log-0", rendimento12m: 50, volume: 1 }),
+    // Cota sem preço de verdade: P/VP fora da faixa, fica fora da mediana.
+    fii({ t: "ERRO11", cnpj: "erro", segmento: "Logística", preco: 1 }),
+    ...[0.8, 0.9, 1, 1.1].map((pvp, i) =>
+      fii({ t: `PAP${i}11`, cnpj: `pap-${i}`, tipo: "papel", segmento: "Títulos e Val. Mob.", preco: 100 * pvp }),
+    ),
+    fii({ t: "PAP911", cnpj: "pap-9", tipo: "papel", segmento: "", preco: 120 }),
+  ];
+  const medianas = medianasPorSegmento(base);
+
+  it("usa a mediana do segmento, com cada fundo uma vez e sem valores absurdos", () => {
+    const seg = medianas({ segmento: "Logística", tipo: "tijolo" });
+    expect(seg.rotulo).toBe("Logística");
+    expect(seg.fundos).toBe(6);
+    expect(seg.valores.pvp).toBe(1);
+    expect(seg.valores.dividendYield).toBe(10);
+  });
+
+  it("recorre ao tipo pela carteira quando o segmento tem poucos fundos ou falta", () => {
+    const papel = medianas({ segmento: "Títulos e Val. Mob.", tipo: "papel" });
+    expect(papel.rotulo).toBe("FIIs de papel");
+    expect(papel.fundos).toBe(5);
+    expect(papel.valores.pvp).toBe(1);
+    expect(medianas({ segmento: "", tipo: "papel" }).rotulo).toBe("FIIs de papel");
   });
 });

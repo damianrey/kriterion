@@ -22,6 +22,7 @@ import { resolverPesos } from "@/lib/engine/pontuacao";
 import type { Pesos } from "@/lib/engine/types";
 import { MAX_OFERTAS, MIN_OFERTAS, proximaCor } from "@/lib/estado";
 import { compararFiis } from "@/lib/fiis/comparacao";
+import { medianasPorSegmento, type MedianasSegmento } from "@/lib/fiis/setor";
 import type { BaseFiis, IdIndicadorFii, ResultadoFii } from "@/lib/fiis/types";
 import { diasCorridos } from "@/lib/fixed-income/calendario";
 import type { Investidor } from "@/lib/fixed-income/types";
@@ -34,6 +35,7 @@ import { CabecalhoPainel, classesPainelLateral, ID_PAINEL_PARAMETROS } from "./b
 import { DetalheNota, ListaAlertas, Selo } from "./cards-resultado";
 import { Ajuda, CampoNumero, CampoSelect } from "./campos";
 import { COLUNAS_POR_OFERTA, MarcaSerie } from "./lista-ofertas";
+import { ReferenciaSetor } from "./referencia-setor";
 import { descreverRadar, letraDoIndicador, MiniRadar } from "./mini-radar";
 import { Alternador } from "./painel-investidor";
 import { ComparacaoEmPares } from "./comparacao-em-pares";
@@ -53,6 +55,8 @@ interface Linha {
   texto: (resultado: ResultadoFii) => string;
   valor?: (resultado: ResultadoFii) => number;
   melhor?: "maior" | "menor";
+  /** Mediana do segmento mostrada sob o valor. */
+  mediana?: { campo: keyof MedianasSegmento["valores"]; formatar: (n: number) => string };
 }
 
 const partes = ({ fii }: ResultadoFii) => {
@@ -113,6 +117,7 @@ const LINHAS: Linha[] = [
     texto: ({ metricas }) => formatarPercentual(metricas.dividendYield, 1),
     valor: ({ metricas }) => metricas.dividendYield,
     melhor: "maior",
+    mediana: { campo: "dividendYield", formatar: (n) => formatarPercentual(n, 1) },
   },
   {
     rotulo: "Rendimento por cota",
@@ -141,6 +146,7 @@ const LINHAS: Linha[] = [
     texto: ({ metricas }) => formatarNumero(metricas.pvp, 2),
     valor: ({ metricas }) => metricas.pvp,
     melhor: "menor",
+    mediana: { campo: "pvp", formatar: (n) => formatarNumero(n, 2) },
   },
   {
     rotulo: "Taxas ao ano",
@@ -183,12 +189,22 @@ function melhorDaLinha({ valor, melhor }: Linha, resultados: readonly ResultadoF
   return melhor === "maior" ? maior : menor;
 }
 
+/** De onde vêm as medianas mostradas sob o rendimento e o P/VP. */
+function descreverReferencia({ segmento }: ResultadoFii["fii"], { rotulo, fundos }: MedianasSegmento): string {
+  return rotulo === segmento
+    ? `Referência: mediana de ${fundos} fundos do segmento`
+    : `Referência: mediana de ${fundos} ${rotulo}`;
+}
+
 function TabelaFiis({
   resultados,
   destacar,
+  medianas,
 }: {
   resultados: readonly ResultadoFii[];
   destacar: boolean;
+  /** Medianas de DY e P/VP do segmento de cada fundo, para referência. */
+  medianas?: (fii: ResultadoFii["fii"]) => MedianasSegmento;
 }) {
   const [soDiferentes, setSoDiferentes] = useState(false);
   const diferentes = soDiferencas(LINHAS, resultados, (linha) => linha === LINHA_NOTA);
@@ -265,6 +281,19 @@ function TabelaFiis({
                         {ehMelhor ? <ArrowUp className="size-3" aria-label="Melhor" /> : null}
                         {linha.texto(resultado)}
                       </span>
+                      {linha.mediana && medianas ? (
+                        <ReferenciaSetor
+                          valor={linha.valor?.(resultado)}
+                          mediana={medianas(resultado.fii).valores[linha.mediana.campo]}
+                          formatar={linha.mediana.formatar}
+                          rotulo={medianas(resultado.fii).rotulo}
+                        />
+                      ) : null}
+                      {linha.rotulo === "Segmento declarado" && medianas ? (
+                        <span className="block text-[0.7rem] leading-tight text-muted-foreground">
+                          {descreverReferencia(resultado.fii, medianas(resultado.fii))}
+                        </span>
+                      ) : null}
                     </TableCell>
                   );
                 })}
@@ -330,6 +359,9 @@ export function AbaFiis({
       ativo = false;
     };
   }, []);
+
+  // Só cotas com R$ 100 mil por pregão: sem negócio, o preço da cota fica parado e distorce DY e P/VP.
+  const medianas = useMemo(() => (base ? medianasPorSegmento(base.fiis, 100_000) : undefined), [base]);
 
   const comparacao = useMemo(
     () =>
@@ -625,7 +657,7 @@ export function AbaFiis({
                     nome={({ fii }) => fii.t}
                   />
                 ) : null}
-                <TabelaFiis resultados={resultados} destacar={comparacao.mesmoTipo} />
+                <TabelaFiis resultados={resultados} destacar={comparacao.mesmoTipo} medianas={medianas} />
                 {/* Fora do PDF: lá, os pesos saem em "Dados desta comparação". */}
                 <details className="border-t pt-3" data-pdf-ocultar>
                   <summary className="cursor-pointer text-xs font-medium select-none">

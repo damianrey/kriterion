@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { compararAcoes } from "@/lib/acoes/comparacao";
+import { medianasPorSetor } from "@/lib/acoes/setor";
 import type { ConfiguracaoSimulador } from "@/lib/acoes/simulador";
 import { resolverPesos } from "@/lib/engine/pontuacao";
 import type { AcaoSelecionada, BaseAcoes, IdIndicadorAcao, MercadoAcoes } from "@/lib/acoes/types";
@@ -189,6 +190,13 @@ export function AbaAcoes({
   const precos = useMemo(
     () => (eua ? (precosDigitados ?? {}) : precosBrapi),
     [eua, precosDigitados, precosBrapi],
+  );
+
+  // Na B3, só ações com R$ 1 milhão por pregão, como na calibração das faixas por setor. A base
+  // americana não tem volume e já traz só as maiores empresas.
+  const medianas = useMemo(
+    () => (base ? medianasPorSetor(base.acoes, mercado.grupoDoSetor, eua ? 0 : 1_000_000) : undefined),
+    [base, mercado, eua],
   );
 
   const comparacao = useMemo(
@@ -516,7 +524,7 @@ export function AbaAcoes({
                 <CardTitle>Tabela comparativa</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3">
-                <TabelaAcoes resultados={comparacao.resultados} mercado={mercado} />
+                <TabelaAcoes resultados={comparacao.resultados} mercado={mercado} medianas={medianas} />
                 {/* Fora do PDF: lá, os pesos saem em "Dados desta comparação". */}
                 <details className="border-t pt-3" data-pdf-ocultar>
                   <summary className="cursor-pointer text-xs font-medium select-none">

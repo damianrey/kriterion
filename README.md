@@ -230,6 +230,8 @@ As fontes são rankings e sites de finanças, não as próprias instituições. 
 | Preço de fechamento e volume médio de 5 pregões | B3, arquivo COTAHIST diário |
 | Preço mais recente (opcional) | brapi |
 
+**Comparação com o setor:** sob P/L, P/VP, ROE, margem, dividend yield e dívida, a tabela mostra a mediana do setor da empresa, calculada na hora sobre a base inteira: cada empresa conta uma vez (a classe mais negociada), só entram as com R$ 1 milhão por pregão, e valores extremos (como P/L acima de 100) ficam fora. Setores com menos de 5 empresas usam o grupo de setores da régua; sem grupo, o mercado todo. A referência fica em destaque quando o valor se afasta mais de 30% dela. É só informação: a nota já usa faixas por setor e não muda. Nas ações dos EUA, vale o mesmo, sem o filtro de volume.
+
 Os dados ficam em `data/acoes.json`, gerado por `scripts/atualizar-acoes.mjs`.
 
 **Atualização automática:** com o projeto no GitHub, `.github/workflows/atualizar-acoes.yml` roda o script de terça a sábado, testa o resultado e faz commit da base nova, o que dispara um novo deploy na Vercel. Também dá para rodar pela aba Actions, em **Run workflow**, ou localmente com `npm run dados:acoes`.
@@ -337,6 +339,8 @@ A aba **FIIs** compara fundos imobiliários negociados na B3 com pelo menos R$ 5
 **Ligação entre B3 e CVM:** pelo código ISIN. Quando o número de emissão difere, vale a mesma raiz, se só um fundo a tiver. Na geração de 03/11/2026, 12 FIIs líquidos ficaram de fora por não terem ISIN ligado nos informes, entre eles BTCI11, KNUQ11, PCIP11 e PSEC11. Outros 14 saíram por dados incoerentes: rendimento zerado em todos os meses, como VGIR11 e RBRR11, ou cota negociada a menos de 30% do valor patrimonial informado.
 
 **Rendimento:** o dividend yield do mês informado à CVM vezes o valor patrimonial da cota. Nos fundos conferidos, o resultado bateu com os rendimentos a distribuir. Somam-se os últimos 12 meses, e históricos de 6 a 11 meses são anualizados e avisados.
+
+**Comparação com o segmento:** sob o rendimento e o P/VP, a tabela mostra a mediana dos fundos do mesmo segmento declarado, cada fundo uma vez. Segmentos com menos de 5 fundos usam o tipo pela carteira (tijolo, papel, fundo de fundos ou híbrido). Só informa; a nota não muda.
 
 **Tipo:** calculado pela carteira, porque o segmento declarado nem sempre bate com ela (o MXRF11 se declara de logística e tem 75% em recebíveis). Com 60% ou mais em imóveis, é tijolo; em recebíveis, papel; em cotas de FIIs, fundo de fundos. Caso contrário, é híbrido. Só FIIs do mesmo tipo formam ranking.
 

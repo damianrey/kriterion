@@ -11,11 +11,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatarVolume } from "@/lib/acoes/comparacao";
+import type { CampoMediana, MedianasSetor } from "@/lib/acoes/setor";
 import type { MercadoAcoes, ResultadoAcao } from "@/lib/acoes/types";
 import { formatarData, formatarNumero, formatarPercentual } from "@/lib/format";
 import { soDiferencas } from "@/lib/resumo-tabela";
 import { Ajuda } from "./campos";
 import { MarcaSerie } from "./lista-ofertas";
+import { ReferenciaSetor } from "./referencia-setor";
 import { ComparacaoEmPares } from "./comparacao-em-pares";
 import { CriterioMelhor, FiltroDiferencas, LinhaDeGrupo, ResumoTabela } from "./resumo-tabela";
 
@@ -28,6 +30,8 @@ interface Linha {
   valor?: (resultado: ResultadoAcao) => number | null;
   texto: (resultado: ResultadoAcao) => string;
   melhor?: "maior" | "menor";
+  /** Mediana do setor mostrada sob o valor. */
+  mediana?: { campo: CampoMediana; formatar: (n: number) => string };
 }
 
 const nd = (valor: number | null, formatar: (n: number) => string) =>
@@ -67,6 +71,7 @@ const linhasDe = (mercado: MercadoAcoes): Linha[] => [
     ajuda: "Preço dividido pelo lucro por ação dos últimos 12 meses. Menor costuma significar mais barata, mas também pode refletir risco ou lucro passageiro.",
     valor: ({ metricas }) => metricas.pl,
     texto: ({ metricas }) => nd(metricas.pl, (n) => formatarNumero(n, 1)),
+    mediana: { campo: "pl", formatar: (n) => formatarNumero(n, 1) },
     melhor: "menor",
   },
   {
@@ -75,6 +80,7 @@ const linhasDe = (mercado: MercadoAcoes): Linha[] => [
     ajuda: "Preço dividido pelo patrimônio por ação. Abaixo de 1, a ação custa menos que o patrimônio contábil.",
     valor: ({ metricas }) => metricas.pvp,
     texto: ({ metricas }) => nd(metricas.pvp, (n) => formatarNumero(n, 2)),
+    mediana: { campo: "pvp", formatar: (n) => formatarNumero(n, 2) },
     melhor: "menor",
   },
   {
@@ -83,6 +89,7 @@ const linhasDe = (mercado: MercadoAcoes): Linha[] => [
     ajuda: "Lucro de 12 meses dividido pelo patrimônio líquido.",
     valor: ({ metricas }) => metricas.roe,
     texto: ({ metricas }) => nd(metricas.roe, (n) => formatarPercentual(n, 1)),
+    mediana: { campo: "roe", formatar: (n) => formatarPercentual(n, 1) },
     melhor: "maior",
   },
   {
@@ -91,6 +98,7 @@ const linhasDe = (mercado: MercadoAcoes): Linha[] => [
     ajuda: "Parte da receita que vira lucro. Em bancos, é calculada sobre as receitas de intermediação e não é comparável à de outros setores.",
     valor: ({ metricas }) => metricas.margemLiquida,
     texto: ({ metricas }) => nd(metricas.margemLiquida, (n) => formatarPercentual(n, 1)),
+    mediana: { campo: "margemLiquida", formatar: (n) => formatarPercentual(n, 1) },
     melhor: "maior",
   },
   {
@@ -102,6 +110,7 @@ const linhasDe = (mercado: MercadoAcoes): Linha[] => [
         : "Dividendos e JCP do último ano fechado sobre o valor de mercado. Pagamentos extraordinários inflam este número.",
     valor: ({ metricas }) => metricas.dividendYield,
     texto: ({ metricas }) => formatarPercentual(metricas.dividendYield, 1),
+    mediana: { campo: "dividendYield", formatar: (n) => formatarPercentual(n, 1) },
     melhor: "maior",
   },
   {
@@ -119,6 +128,7 @@ const linhasDe = (mercado: MercadoAcoes): Linha[] => [
           ? "Caixa líquido"
           : nd(metricas.dividaLiquidaEbit, (n) => formatarNumero(n, 1)),
     melhor: "menor",
+    mediana: { campo: "dividaLiquidaEbit", formatar: (n) => formatarNumero(n, 1) },
   },
   ...(mercado.id === "eua"
     ? []
@@ -152,6 +162,13 @@ function extremos(linha: Linha, resultados: readonly ResultadoAcao[]) {
   return linha.melhor === "maior" ? { melhor: maior, pior: menor } : { melhor: menor, pior: maior };
 }
 
+/** De onde vêm as medianas mostradas sob os múltiplos. */
+function descreverReferencia(setor: string, { rotulo, empresas }: MedianasSetor): string {
+  return rotulo === setor
+    ? `Referência: mediana de ${empresas} empresas do setor`
+    : `Poucas empresas no setor: referência é ${rotulo} (${empresas})`;
+}
+
 /** Só a melhor de cada linha ganha cor: o restante fica neutro para os valores respirarem. */
 const DESTAQUE_MELHOR = {
   color: "var(--positivo)",
@@ -161,9 +178,12 @@ const DESTAQUE_MELHOR = {
 export function TabelaAcoes({
   resultados,
   mercado,
+  medianas,
 }: {
   resultados: ResultadoAcao[];
   mercado: MercadoAcoes;
+  /** Medianas dos múltiplos do setor de cada ação, para referência. */
+  medianas?: (setor: string) => MedianasSetor;
 }) {
   const [soDiferentes, setSoDiferentes] = useState(false);
   const todas = linhasDe(mercado);
@@ -252,6 +272,19 @@ export function TabelaAcoes({
                         ) : null}
                         {linha.texto(resultado)}
                       </span>
+                      {linha.mediana && medianas ? (
+                        <ReferenciaSetor
+                          valor={valor}
+                          mediana={medianas(resultado.acao.setor).valores[linha.mediana.campo]}
+                          formatar={linha.mediana.formatar}
+                          rotulo={medianas(resultado.acao.setor).rotulo}
+                        />
+                      ) : null}
+                      {linha.rotulo === "Setor" && medianas ? (
+                        <span className="block text-[0.7rem] leading-tight text-muted-foreground">
+                          {descreverReferencia(resultado.acao.setor, medianas(resultado.acao.setor))}
+                        </span>
+                      ) : null}
                     </TableCell>
                   );
                 })}

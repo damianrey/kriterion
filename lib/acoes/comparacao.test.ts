@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calcularMetricas, compararAcoes } from "./comparacao";
+import { grupoDoSetor } from "@/config/setores-acoes";
+import { medianasPorSetor } from "./setor";
 import type { FundamentosAcao } from "./types";
 
 const DATA_BASE = "2026-10-30";
@@ -240,5 +242,53 @@ describe("compararAcoes", () => {
 
   it("sem ações válidas, não quebra", () => {
     expect(comparar([], { selecao: [] }).resumo).toEqual([]);
+  });
+});
+
+describe("medianas por setor", () => {
+  // P/L de 5 a 9 em Máquinas: lucro de 2 bi a 1,11 bi, valor de mercado de 10 bi.
+  const maquinas = [5, 6, 7, 8, 9].map((pl, i) =>
+    acao({ t: `MAQ${i}3`, nome: `Máquinas ${i}`, lucro12m: 10_000_000_000 / pl }),
+  );
+  const base = [
+    ...maquinas,
+    // Outra classe da mesma empresa, menos negociada: não conta duas vezes.
+    acao({ t: "MAQ04", nome: "Máquinas 0", lucro12m: 100_000_000, volume: 1 }),
+    // Prejuízo: fica fora da mediana do P/L.
+    acao({ t: "PREJ3", nome: "Prejuízo", lucro12m: -1 }),
+    ...["Bancos", "Bancos", "Intermediação Financeira", "Intermediação Financeira", "Intermediação Financeira"].map(
+      (setor, i) => acao({ t: `BAN${i}4`, nome: `Banco ${i}`, setor, patrimonio: (i + 1) * 5_000_000_000 }),
+    ),
+    acao({ t: "OUT03", nome: "Outra", setor: "Diversos" }),
+  ];
+  const medianas = medianasPorSetor(base, grupoDoSetor);
+
+  it("usa a mediana do setor, com cada empresa uma vez e sem prejuízos no P/L", () => {
+    const setor = medianas("Máquinas");
+    expect(setor.rotulo).toBe("Máquinas");
+    expect(setor.empresas).toBe(6);
+    expect(setor.valores.pl).toBeCloseTo(7);
+  });
+
+  it("recorre ao grupo de setores quando o setor tem poucas empresas", () => {
+    const bancos = medianas("Bancos");
+    expect(bancos.rotulo).toBe("Bancos e crédito");
+    expect(bancos.empresas).toBe(5);
+    // P/VP = 10 bi / patrimônio de 5 a 25 bi: 2; 1; 0,67; 0,5; 0,4.
+    expect(bancos.valores.pvp).toBeCloseTo(0.667, 2);
+  });
+
+  it("sem grupo, compara com o mercado inteiro", () => {
+    expect(medianas("Diversos").rotulo).toBe("mercado");
+    expect(medianas("Diversos").empresas).toBe(12);
+  });
+
+  it("descarta ações abaixo do volume mínimo", () => {
+    const soLiquidas = medianasPorSetor(
+      [...maquinas.slice(0, 4), acao({ t: "ILIQ3", nome: "Ilíquida", volume: 10 })],
+      grupoDoSetor,
+      1_000_000,
+    );
+    expect(soLiquidas("Máquinas").empresas).toBe(4);
   });
 });
