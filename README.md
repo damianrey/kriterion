@@ -8,6 +8,7 @@ Aplicação web em português que compara de 2 a 5 opções lado a lado, com uma
 - **Ações do Brasil e dos EUA:** usa balanços e preços reais, sem projetar retorno. Veja [Metodologia de ações](#metodologia-de-ações).
 - **FIIs:** usa os informes mensais da CVM e as cotações da B3. Veja [Metodologia de FIIs](#metodologia-de-fiis).
 - **ETFs da B3 e dos EUA:** compara custo, tamanho e liquidez. Veja [Metodologia de ETFs da B3](#metodologia-de-etfs-da-b3).
+- **Minha carteira:** a estrela ao lado de cada ação, FII ou ETF guarda o ativo neste aparelho. Ao abrir o app, um card mostra o que mudou desde a última visita: mudança de faixa, nota que variou 10 pontos ou mais, alerta importante novo ou resolvido, dividend yield que caiu 20% ou mais, e ativo que saiu da base. A nota da carteira usa o perfil moderado, sem pesos ajustados, para que a mudança venha dos dados. A carteira não vai no link compartilhado.
 
 As classes não entram no mesmo ranking: uma nota de ação e uma de CDB medem coisas diferentes.
 

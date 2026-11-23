@@ -29,6 +29,7 @@ import { soDiferencas } from "@/lib/resumo-tabela";
 import { buscarJson } from "@/lib/buscar";
 import { cn } from "@/lib/utils";
 import { AjustePesos } from "./ajuste-pesos";
+import { EstrelaCarteira } from "./carteira";
 import { CabecalhoPainel, classesPainelLateral, ID_PAINEL_PARAMETROS } from "./barra-navegacao";
 import { DetalheNota, ListaAlertas, Selo } from "./cards-resultado";
 import { Ajuda, CampoNumero } from "./campos";
@@ -542,6 +543,7 @@ export function AbaEtfs({
                 >
                   <MarcaSerie cor={cor} />
                   {ticker}
+                  <EstrelaCarteira classe={eua ? "etfs-eua" : "etfs"} ticker={ticker} />
                   <Button
                     variant="ghost"
                     size="icon-xs"

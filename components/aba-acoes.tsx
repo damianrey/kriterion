@@ -23,6 +23,7 @@ import { DetalheNota, ListaAlertas, Selo } from "./cards-resultado";
 import { Ajuda, CampoNumero, CampoSelect } from "./campos";
 import { DadosComparacao } from "./dados-comparacao";
 import { AjustePesos } from "./ajuste-pesos";
+import { EstrelaCarteira } from "./carteira";
 import { CabecalhoPainel, classesPainelLateral, ID_PAINEL_PARAMETROS } from "./barra-navegacao";
 import { COLUNAS_POR_OFERTA, MarcaSerie } from "./lista-ofertas";
 import { Alternador } from "./painel-investidor";
@@ -402,6 +403,7 @@ export function AbaAcoes({
                 >
                   <MarcaSerie cor={cor} />
                   {ticker}
+                  <EstrelaCarteira classe={eua ? "acoes-eua" : "acoes"} ticker={ticker} />
                   <Button
                     variant="ghost"
                     size="icon-xs"

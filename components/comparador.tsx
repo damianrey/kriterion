@@ -38,6 +38,8 @@ import { aplicarProjecao, mesclarDadosMercado } from "@/lib/fixed-income/projeca
 import type { Investidor, Oferta, Premissas } from "@/lib/fixed-income/types";
 import type { TituloTesouro } from "@/lib/tesouro/types";
 import { AbaAcoes } from "./aba-acoes";
+import { PainelCarteira, ProvedorCarteira } from "./carteira";
+import type { ItemCarteira } from "@/lib/carteira";
 import { AvisoInstalacao, AvisoSemConexao } from "./app-instalavel";
 import { AbaEtfs } from "./aba-etfs";
 import { AbaFiis } from "./aba-fiis";
@@ -312,6 +314,21 @@ export function Comparador() {
     window.scrollTo({ top: 0 });
   };
 
+  /** Leva o ativo da carteira para a aba dele, na comparação, se ainda couber. */
+  const abrirDaCarteira = ({ classe, ticker }: ItemCarteira) => {
+    const campo = ({ acoes: "acoes", "acoes-eua": "acoesEua", fiis: "fiis", etfs: "etfs", "etfs-eua": "etfsEua" } as const)[classe];
+    setEstado((atual) => {
+      const selecao = atual[campo];
+      const incluir = !selecao.some((item) => item.ticker === ticker) && selecao.length < MAX_OFERTAS;
+      return {
+        ...atual,
+        ...(classe === "etfs" || classe === "etfs-eua" ? { mercadoEtfs: classe === "etfs" ? "br" : "eua" } : {}),
+        [campo]: incluir ? [...selecao, { ticker, cor: proximaCor(selecao) }] : selecao,
+      };
+    });
+    irParaAba(classe === "etfs-eua" ? "etfs" : classe);
+  };
+
   const concluirGuia = ({ aba: destino, perfil, precisaLiquidez }: RespostasGuia) => {
     setDirecaoAba(null);
     setEstado((atual) => ({
@@ -429,6 +446,7 @@ export function Comparador() {
   };
 
   return (
+    <ProvedorCarteira>
     <main className="mx-auto grid max-w-[160rem] gap-4 p-4 max-lg:pb-[calc(var(--altura-barra)+1rem)] sm:p-6 max-lg:sm:pb-[calc(var(--altura-barra)+1.5rem)] 2xl:px-10">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -458,6 +476,7 @@ export function Comparador() {
 
       <AvisoSemConexao />
       <AvisoInstalacao />
+      <PainelCarteira dataBase={dataBase} onAbrir={abrirDaCarteira} />
 
       {/* Ações do Brasil e dos EUA dividem uma aba, com o mercado escolhido dentro dela. */}
       <Tabs
@@ -715,5 +734,6 @@ export function Comparador() {
         </div>
       ) : null}
     </main>
+    </ProvedorCarteira>
   );
 }
