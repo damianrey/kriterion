@@ -38,7 +38,7 @@ export function PremissasUsadas({
           <Item rotulo="Data da simulação" valor={formatarData(dataBase)} />
           <Item
             rotulo="Valor e horizonte"
-            valor={`${formatarBRL(investidor.valor)} em ${formatarMeses(investidor.horizonteMeses)}`}
+            valor={`${formatarBRL(investidor.valor)}${investidor.aporteMensal ? ` + ${formatarBRL(investidor.aporteMensal)} por mês` : ""} em ${formatarMeses(investidor.horizonteMeses)}`}
           />
           <Item rotulo="CDI atual" valor={`${formatarPercentual(premissas.cdiAtual)} a.a.`} />
           <Item

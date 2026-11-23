@@ -23,6 +23,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CENARIOS } from "@/config/simulador-acoes";
 import type { ParametrosSimulador, ResultadoSimulacao } from "@/lib/acoes/simulador";
+import { mesmoValorInvestido } from "@/lib/fixed-income/comparacao";
 import type { Oferta, PontoEvolucao, ResultadoOferta } from "@/lib/fixed-income/types";
 import { formatarBRL, formatarMeses, formatarNumero } from "@/lib/format";
 import { MarcaSerie } from "./lista-ofertas";
@@ -111,14 +112,26 @@ function Dica({
   );
 }
 
-function GraficoValorLiquido({ resultados }: { resultados: ResultadoOferta[] }) {
+/**
+ * Com totais aplicados diferentes (aportes cortados pelo vencimento, ou títulos sem aportes),
+ * comparar o valor final favoreceria quem recebeu mais dinheiro: mostra o ganho líquido.
+ */
+function GraficoValorLiquido({
+  resultados,
+  ganho,
+}: {
+  resultados: ResultadoOferta[];
+  ganho: boolean;
+}) {
   const animar = useAnimarAoAparecer();
+  const valorDe = ({ simulacao }: ResultadoOferta) =>
+    ganho ? simulacao.valorLiquido - simulacao.valorInvestido : simulacao.valorLiquido;
   const dados = [...resultados]
-    .sort((a, b) => b.simulacao.valorLiquido - a.simulacao.valorLiquido)
-    .map(({ oferta, simulacao }) => ({
-      nome: oferta.nome,
-      valor: simulacao.valorLiquido,
-      cor: oferta.cor,
+    .sort((a, b) => valorDe(b) - valorDe(a))
+    .map((resultado) => ({
+      nome: resultado.oferta.nome,
+      valor: valorDe(resultado),
+      cor: resultado.oferta.cor,
     }));
   return (
     <div className="h-80">
@@ -164,8 +177,12 @@ function GraficoEvolucao({
   evolucao: PontoEvolucao[];
 }) {
   const animar = useAnimarAoAparecer();
-  const dados = evolucao.map(({ mes, valores }) => ({ mes, ...valores }));
-  const nomes = Object.fromEntries(ofertas.map(({ id, nome }) => [id, nome]));
+  const dados = evolucao.map(({ mes, valores, investido }) => ({ mes, ...valores, investido }));
+  const nomes = {
+    ...Object.fromEntries(ofertas.map(({ id, nome }) => [id, nome])),
+    investido: "Total aplicado",
+  };
+  const comAportes = evolucao.some(({ investido }) => investido !== undefined);
   return (
     <div className="h-64 @[85rem]:h-72">
       <ResponsiveContainer width="100%" height="100%">
@@ -198,6 +215,17 @@ function GraficoEvolucao({
               />
             )}
           />
+          {comAportes ? (
+            <Line
+              dataKey="investido"
+              stroke="var(--eixo)"
+              strokeWidth={1.5}
+              strokeDasharray="4 4"
+              dot={false}
+              activeDot={false}
+              isAnimationActive={false}
+            />
+          ) : null}
           {ofertas.map((oferta) => (
             <Line
               key={oferta.id}
@@ -399,12 +427,23 @@ export function Graficos({
   evolucao: PontoEvolucao[];
 }) {
   const ofertas = resultados.map(({ oferta }) => oferta);
+  const ganho = !mesmoValorInvestido(resultados);
   return (
     <div className="grid gap-3 @[85rem]:grid-cols-3">
       {/* Um só bloco no PDF: capturados à parte, cada meia largura ocuparia uma página. */}
       <div className="grid gap-3 @3xl:grid-cols-2 @[85rem]:col-span-2" data-pdf-bloco>
-        <CardGrafico titulo="Valor líquido final">
-          <GraficoValorLiquido resultados={resultados} />
+        <CardGrafico
+          titulo={ganho ? "Ganho líquido" : "Valor líquido final"}
+          rodape={
+            ganho ? (
+              <p className="text-xs text-muted-foreground">
+                As ofertas receberam totais diferentes (aportes depois do vencimento ou títulos que
+                só aceitam a aplicação inicial): o gráfico mostra o valor final menos o aplicado.
+              </p>
+            ) : undefined
+          }
+        >
+          <GraficoValorLiquido resultados={resultados} ganho={ganho} />
         </CardGrafico>
         <CardGrafico titulo="Perfil por indicador" rodape={<Legenda ofertas={ofertas} />}>
           <GraficoRadar resultados={resultados} />
@@ -420,6 +459,9 @@ export function Graficos({
                 Valor líquido se resgatado em cada mês, com o CDI médio projetado. Os degraus vêm
                 da queda do IR por prazo. Linhas retas indicam dinheiro vencido, sem reinvestimento
                 projetado.
+                {evolucao.some(({ investido }) => investido !== undefined)
+                  ? " A linha tracejada é o total aplicado, com os aportes mensais."
+                  : null}
               </p>
             </>
           }

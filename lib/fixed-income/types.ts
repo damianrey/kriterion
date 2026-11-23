@@ -63,6 +63,8 @@ export interface Investidor {
    * verificação do FGC (carteira). Desativado, trata as ofertas como alternativas.
    */
   somarExposicao: boolean;
+  /** Aporte todo mês além do valor inicial; zero ou ausente simula só a aplicação inicial. */
+  aporteMensal?: number;
 }
 
 export interface CurvaAnual {
@@ -131,6 +133,11 @@ export interface Simulacao {
   cdbEquivalentePctCdi: number;
   /** Taxa bruta anual que um CDB tributado precisaria pagar para empatar, em %. */
   cdbEquivalenteTaxaAa: number;
+  /**
+   * Só com aportes mensais: valor, quantos entraram, quantos ficaram depois do vencimento e
+   * quantos ainda estariam em carência na data de resgate.
+   */
+  aportes?: { mensal: number; quantidade: number; foraDoPrazo: number; emCarencia: number };
 }
 
 export type Severidade = "info" | "aviso" | "critico";
@@ -161,6 +168,8 @@ export interface PontoEvolucao {
   mes: number;
   /** Valor líquido por oferta (id → R$), se resgatado naquele mês. */
   valores: Record<string, number>;
+  /** Só com aportes mensais: total aplicado até o mês. */
+  investido?: number;
 }
 
 export interface ResultadoComparacao {

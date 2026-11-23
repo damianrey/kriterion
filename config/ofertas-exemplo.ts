@@ -6,6 +6,7 @@ export const INVESTIDOR_PADRAO: Investidor = {
   precisaLiquidez: false,
   perfil: "moderado",
   somarExposicao: true,
+  aporteMensal: 0,
 };
 
 /** Instituições fictícias: exemplos para demonstrar a ferramenta. */

@@ -64,6 +64,14 @@ export function PainelInvestidor({
           onChange={(valor) => onChange({ valor })}
         />
         <CampoNumero
+          rotulo="Aporte mensal"
+          prefixo="R$"
+          valor={investidor.aporteMensal ?? 0}
+          min={0}
+          onChange={(aporteMensal) => onChange({ aporteMensal: Math.max(0, aporteMensal) })}
+          ajuda="Quanto você aplica todo mês, além do valor inicial. Cada aporte paga IR pelo próprio prazo: os mais recentes caem em alíquota maior. Deixe zero para simular só a aplicação inicial."
+        />
+        <CampoNumero
           rotulo="Horizonte"
           sufixo="meses"
           casas={0}

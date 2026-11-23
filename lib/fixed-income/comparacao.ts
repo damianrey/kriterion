@@ -8,6 +8,7 @@ import { adicionarMeses, diasCorridos } from "./calendario";
 import { calcularIndicadores } from "./indicadores";
 import { gerarResumo } from "./resumo";
 import { fluxoEfetivo, inicioDasParcelas } from "./fluxos";
+import { lotesDosAportes, simularComAportes, valorLiquidoDosLotesEm } from "./aportes";
 import { simular, valorLiquidoEm } from "./simulacao";
 import { validarOferta } from "./validacao";
 import type {
@@ -30,15 +31,18 @@ function chaveInstituicao(nome: string): string {
 
 /** Valor que cada oferta representa na própria instituição, para o limite do FGC. */
 export function calcularExposicao(ofertas: readonly Oferta[], investidor: Investidor) {
+  // Com aportes mensais, conta o total aplicado até o fim do horizonte.
+  const aplicado =
+    investidor.valor + (investidor.aporteMensal ?? 0) * Math.max(0, investidor.horizonteMeses - 1);
   const porInstituicao = new Map<string, number>();
   for (const { instituicao } of ofertas) {
     const chave = chaveInstituicao(instituicao);
-    porInstituicao.set(chave, (porInstituicao.get(chave) ?? 0) + investidor.valor);
+    porInstituicao.set(chave, (porInstituicao.get(chave) ?? 0) + aplicado);
   }
   return (oferta: Oferta) =>
     investidor.somarExposicao
-      ? (porInstituicao.get(chaveInstituicao(oferta.instituicao)) ?? investidor.valor)
-      : investidor.valor;
+      ? (porInstituicao.get(chaveInstituicao(oferta.instituicao)) ?? aplicado)
+      : aplicado;
 }
 
 function montarAlertas(
@@ -49,6 +53,30 @@ function montarAlertas(
 ): Alerta[] {
   const alertas: Alerta[] = [];
   const limite = regras.fgc.limitePorInstituicao;
+
+  if ((investidor.aporteMensal ?? 0) > 0 && !simulacao.aportes) {
+    alertas.push({
+      id: "aportes_nao_simulados",
+      severidade: "info",
+      mensagem: "Os aportes mensais não foram simulados neste título, que paga antes do vencimento: o resultado considera só a aplicação inicial.",
+    });
+  }
+  if (simulacao.aportes && simulacao.aportes.emCarencia > 0) {
+    const { emCarencia } = simulacao.aportes;
+    alertas.push({
+      id: "aportes_em_carencia",
+      severidade: "aviso",
+      mensagem: `Cada aporte tem a própria carência de ${formatarMeses(oferta.carenciaMeses)}: ${emCarencia} ${emCarencia === 1 ? "aporte ainda estaria travado" : "aportes ainda estariam travados"} no fim do horizonte. O valor deles é teórico.`,
+    });
+  }
+  if (simulacao.aportes && simulacao.aportes.foraDoPrazo > 0) {
+    const { foraDoPrazo } = simulacao.aportes;
+    alertas.push({
+      id: "aportes_apos_vencimento",
+      severidade: "aviso",
+      mensagem: `Vence antes do fim dos aportes: ${foraDoPrazo} ${foraDoPrazo === 1 ? "aporte mensal ficou" : "aportes mensais ficaram"} de fora da simulação.`,
+    });
+  }
 
   if (simulacao.situacao === "bloqueado") {
     alertas.push({
@@ -136,6 +164,12 @@ function montarAlertas(
   return alertas;
 }
 
+/** Todas as ofertas com o mesmo total aplicado: os valores finais são comparáveis em reais. */
+export function mesmoValorInvestido(resultados: readonly Pick<ResultadoOferta, "simulacao">[]): boolean {
+  const valores = resultados.map(({ simulacao }) => simulacao.valorInvestido);
+  return valores.every((valor) => Math.abs(valor - valores[0]) < 0.005);
+}
+
 function montarEvolucao(
   ofertas: readonly Oferta[],
   resultados: readonly ResultadoOferta[],
@@ -150,11 +184,33 @@ function montarEvolucao(
   for (let mes = 0; mes < horizonteMeses; mes += passo) meses.push(mes);
   meses.push(horizonteMeses);
 
+  // Com aportes, cada oferta tem os próprios lotes: o vencimento corta os que vêm depois dele.
+  const lotes = resultados.map(({ simulacao }) =>
+    simulacao.aportes
+      ? lotesDosAportes(dataBase, valor, simulacao.aportes.mensal, horizonteMeses, simulacao.dataResgate).lotes
+      : null,
+  );
+  const aporteMensal = investidor.aporteMensal ?? 0;
+  // A linha de total aplicado só vale como referência comum quando todas as ofertas recebem os
+  // mesmos aportes. Com vencimentos ou fluxos diferentes, ela faria parecer prejuízo.
+  const referenciaComum = aporteMensal > 0 && mesmoValorInvestido(resultados);
+
   return meses.map((mes) => {
     const data = adicionarMeses(dataBase, mes);
     const valores: Record<string, number> = {};
     ofertas.forEach((oferta, i) => {
       const { simulacao } = resultados[i];
+      const lotesDaOferta = lotes[i];
+      if (lotesDaOferta) {
+        const passou = diasCorridos(simulacao.dataResgate, data) >= 0;
+        valores[oferta.id] =
+          mes === 0
+            ? valor
+            : passou
+              ? simulacao.valorLiquido
+              : valorLiquidoDosLotesEm(oferta, lotesDaOferta, data, premissas, regras).liquido;
+        return;
+      }
       // Depois do vencimento o dinheiro fica parado: reinvestimento não é projetado.
       const passouDoVencimento = diasCorridos(simulacao.dataResgate, data) >= 0;
       valores[oferta.id] =
@@ -164,7 +220,10 @@ function montarEvolucao(
             ? simulacao.valorLiquido
             : valorLiquidoEm(oferta, valor, dataBase, data, premissas, regras);
     });
-    return { mes, valores };
+    // Linha de referência do gráfico: quanto já foi aplicado até o mês.
+    return referenciaComum
+      ? { mes, valores, investido: valor + aporteMensal * Math.min(mes, Math.max(0, horizonteMeses - 1)) }
+      : { mes, valores };
   });
 }
 
@@ -195,7 +254,9 @@ export function compararOfertas({
   const exposicao = calcularExposicao(ofertas, investidor);
 
   const resultados = ofertas.map((oferta): ResultadoOferta => {
-    const simulacao = simular(oferta, investidor, premissas, dataBase, regras);
+    const simulacao =
+      simularComAportes(oferta, investidor, premissas, dataBase, regras) ??
+      simular(oferta, investidor, premissas, dataBase, regras);
     const contexto: ContextoRendaFixa = {
       oferta,
       investidor,

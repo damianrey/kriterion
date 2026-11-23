@@ -61,7 +61,7 @@ export function dataDeVencimento(oferta: Pick<Oferta, "prazo">, dataBase: string
     : adicionarMeses(dataBase, oferta.prazo.meses);
 }
 
-function resolverResgate(oferta: Oferta, horizonteMeses: number, dataBase: string) {
+export function resolverResgate(oferta: Oferta, horizonteMeses: number, dataBase: string) {
   const dataVencimento = dataDeVencimento(oferta, dataBase);
   const dataHorizonte = adicionarMeses(dataBase, horizonteMeses);
   const folga = diasCorridos(dataHorizonte, dataVencimento);
@@ -90,7 +90,7 @@ function resolverResgate(oferta: Oferta, horizonteMeses: number, dataBase: strin
  * Bruto, tributos, custódia e líquido do resgate em uma data, sem considerar liquidez. Títulos
  * do Tesouro que pagam antes do vencimento seguem os próprios fluxos.
  */
-function resgateEm(
+export function resgateEm(
   oferta: Oferta,
   valor: number,
   dataBase: string,

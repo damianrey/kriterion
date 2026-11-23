@@ -71,10 +71,13 @@ describe("estado na URL", () => {
 
   it("limita valores fora da faixa e ignora tipos errados", () => {
     const estado = sanitizarEstado({
-      investidor: { valor: -5, horizonteMeses: 9999, perfil: "agressivo" },
+      investidor: { valor: -5, horizonteMeses: 9999, perfil: "agressivo", aporteMensal: -100 },
       ofertas: [{ nome: "A", instituicao: "B", taxa: "alta", tipo: "POUPANCA" }],
     });
-    expect(estado?.investidor).toMatchObject({ valor: 1, horizonteMeses: 360, perfil: "moderado" });
+    expect(estado?.investidor).toMatchObject({ valor: 1, horizonteMeses: 360, perfil: "moderado", aporteMensal: 0 });
+    // Link antigo, sem o campo: segue sem aportes.
+    expect(sanitizarEstado({ investidor: { valor: 1000 } })?.investidor.aporteMensal).toBe(0);
+    expect(sanitizarEstado({ investidor: { aporteMensal: 500 } })?.investidor.aporteMensal).toBe(500);
     expect(estado?.ofertas[0]).toMatchObject({ taxa: 100, tipo: "CDB" });
   });
 

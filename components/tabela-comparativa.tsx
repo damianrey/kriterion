@@ -30,6 +30,8 @@ interface Linha {
   melhor?: "maior" | "menor";
   /** Linha que só aparece quando há título do Tesouro na comparação. */
   soComTesouro?: boolean;
+  /** Linha que só aparece com aportes mensais. */
+  soComAportes?: boolean;
 }
 
 function linhaIndicador(id: IdIndicador): Linha {
@@ -57,6 +59,13 @@ const LINHAS: Linha[] = [
     texto: ({ simulacao }) => formatarData(simulacao.dataResgate),
   },
   {
+    rotulo: "Total aplicado",
+    grupo: "Na data de resgate",
+    ajuda: "Aplicação inicial mais os aportes mensais feitos até o resgate. Aportes depois do vencimento não entram.",
+    texto: ({ simulacao }) => formatarBRL(simulacao.valorInvestido),
+    soComAportes: true,
+  },
+  {
     rotulo: "Valor bruto final",
     grupo: "Na data de resgate",
     ajuda: "Quanto o investimento vale na data de resgate, antes dos impostos.",
@@ -71,6 +80,15 @@ const LINHAS: Linha[] = [
     valor: ({ simulacao }) => simulacao.ir + simulacao.iof,
     texto: ({ simulacao }) => formatarBRL(simulacao.ir + simulacao.iof),
     melhor: "menor",
+  },
+  {
+    rotulo: "IR médio dos aportes",
+    grupo: "Na data de resgate",
+    ajuda: "IR pago dividido pelo rendimento tributável, somando todos os aportes. Cada aporte segue a tabela regressiva pelo próprio prazo, então os mais recentes pagam mais.",
+    valor: ({ simulacao }) => simulacao.aliquotaIR,
+    texto: ({ simulacao }) => formatarPercentual(simulacao.aliquotaIR * 100, 1),
+    melhor: "menor",
+    soComAportes: true,
   },
   {
     rotulo: "Taxa de custódia",
@@ -89,6 +107,15 @@ const LINHAS: Linha[] = [
     valor: ({ simulacao }) => simulacao.valorLiquido,
     texto: ({ simulacao }) => formatarBRL(simulacao.valorLiquido),
     melhor: "maior",
+  },
+  {
+    rotulo: "Ganho líquido",
+    grupo: "Na data de resgate",
+    ajuda: "Valor líquido final menos o total aplicado. Com aportes, compare por aqui ou pelas linhas em % do CDI: ofertas que vencem antes recebem menos aportes.",
+    valor: ({ simulacao }) => simulacao.valorLiquido - simulacao.valorInvestido,
+    texto: ({ simulacao }) => formatarBRL(simulacao.valorLiquido - simulacao.valorInvestido),
+    melhor: "maior",
+    soComAportes: true,
   },
   {
     rotulo: "Rentabilidade líquida ao ano",
@@ -152,7 +179,10 @@ function extremos(linha: Linha, resultados: readonly ResultadoOferta[]) {
 export function TabelaComparativa({ resultados }: { resultados: ResultadoOferta[] }) {
   const [soDiferentes, setSoDiferentes] = useState(false);
   const temTesouro = resultados.some(({ oferta }) => oferta.tipo === "Tesouro");
-  const aplicaveis = LINHAS.filter((linha) => temTesouro || !linha.soComTesouro);
+  const temAportes = resultados.some(({ simulacao }) => simulacao.aportes);
+  const aplicaveis = LINHAS.filter(
+    (linha) => (temTesouro || !linha.soComTesouro) && (temAportes || !linha.soComAportes),
+  );
   const diferentes = soDiferencas(aplicaveis, resultados, ({ grupo }) => grupo === "Resultado");
   const linhas = soDiferentes ? diferentes : aplicaveis;
   return (

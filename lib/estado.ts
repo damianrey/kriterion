@@ -179,6 +179,7 @@ function sanitizarInvestidor(bruto: unknown): Investidor {
     precisaLiquidez: dados.precisaLiquidez === true,
     perfil: opcao(dados.perfil, PERFIS, "moderado"),
     somarExposicao: dados.somarExposicao !== false,
+    aporteMensal: numero(dados.aporteMensal, 0, 0),
   };
 }
 

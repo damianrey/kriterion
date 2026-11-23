@@ -134,6 +134,8 @@ Todas as ofertas são comparadas no horizonte do investidor. A data de resgate c
 | Vence depois, com carência cumprida até o horizonte | Fim do horizonte | Resgate normal |
 | Vence depois, sem como resgatar | Fim do horizonte | Valores teóricos, alerta e red flag |
 
+**Aportes mensais:** com um aporte mensal no painel, cada aporte vira um lote aplicado no mesmo dia do mês e resgatado na mesma data dos demais. Cada lote paga IR e IOF pelo próprio prazo, então os aportes recentes caem em alíquota maior; a tabela mostra o IR médio. A rentabilidade anual sai da taxa interna de retorno dos fluxos (base 252), e as comparações com o CDI usam um CDB com os mesmos aportes, tributado lote a lote. No Tesouro Selic, a isenção de custódia até R$ 10 mil vale uma vez para a posição toda, não por aporte. Em ofertas com carência resgatadas antes do vencimento, cada aporte cumpre a própria carência; os que ainda estariam travados no fim do horizonte geram aviso. Quando as ofertas recebem totais diferentes, o gráfico de barras passa a mostrar o ganho líquido e a linha de total aplicado sai da evolução, porque comparar valores finais favoreceria quem recebeu mais dinheiro; a nota não muda, pois usa % do CDI. Simplificações: todos os aportes rendem a taxa da oferta de hoje e, em CDB com prazo em meses, vencem na mesma data da aplicação inicial; aportes depois do vencimento ficam de fora, com aviso; títulos do Tesouro com juros semestrais, Renda+ e Educa+ seguem só com a aplicação inicial, também com aviso.
+
 A especificação pede alerta quando a liquidez não é diária. Aqui, uma carência já cumprida dentro do horizonte **não** gera alerta, porque o resgate é possível.
 
 **Rendimento bruto:**
