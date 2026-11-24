@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import { X } from "lucide-react";
 import { OPCOES_PERFIL } from "@/config/rotulos";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -23,9 +21,9 @@ import { DetalheNota, ListaAlertas, Selo } from "./cards-resultado";
 import { Ajuda, CampoNumero, CampoSelect } from "./campos";
 import { DadosComparacao } from "./dados-comparacao";
 import { AjustePesos } from "./ajuste-pesos";
-import { EstrelaCarteira } from "./carteira";
+import { ListaDeAtivos } from "./lista-ativos";
 import { CabecalhoPainel, classesPainelLateral, ID_PAINEL_PARAMETROS } from "./barra-navegacao";
-import { COLUNAS_POR_OFERTA, MarcaSerie } from "./lista-ofertas";
+import { COLUNAS_POR_OFERTA } from "./lista-ofertas";
 import { Alternador } from "./painel-investidor";
 import { descreverRadar, letraDoIndicador, MiniRadar } from "./mini-radar";
 import { DataDosDados, MaisSobreOsDados } from "./data-dos-dados";
@@ -395,27 +393,17 @@ export function AbaAcoes({
                 Não foi possível carregar os dados das ações.
               </p>
             ) : null}
-            <ul className="flex flex-wrap gap-2">
-              {selecao.map(({ ticker, cor }) => (
-                <li
-                  key={ticker}
-                  className="flex items-center gap-1.5 rounded-lg border py-1 pr-1 pl-2.5 text-sm"
-                >
-                  <MarcaSerie cor={cor} />
-                  {ticker}
-                  <EstrelaCarteira classe={eua ? "acoes-eua" : "acoes"} ticker={ticker} />
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="alvo-toque"
-                    aria-label={`Remover ${ticker}`}
-                    onClick={() => onSelecaoChange(selecao.filter((item) => item.ticker !== ticker))}
-                  >
-                    <X />
-                  </Button>
-                </li>
-              ))}
-            </ul>
+            <ListaDeAtivos
+              selecao={selecao}
+              classe={eua ? "acoes-eua" : "acoes"}
+              nomes={(ticker) => base?.acoes.find(({ t }) => t === ticker)?.nome}
+              onSelecaoChange={onSelecaoChange}
+              onDetalhes={
+                comparacao
+                  ? (ticker) => setDetalheTicker(ticker)
+                  : undefined
+              }
+            />
             {eua && base && selecao.length > 0 ? (
               <PrecosDoDia
                 selecao={selecao}

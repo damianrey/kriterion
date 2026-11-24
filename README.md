@@ -81,6 +81,18 @@ Os tipos principais são `Oferta`, `Premissas` e `Investidor` (`lib/fixed-income
 
 O site pode ser instalado como app, sem loja de aplicativos. No iPhone, abra no Safari, toque em Compartilhar e depois em **Adicionar à Tela de Início**. No Android e no computador, o Chrome e o Edge mostram a opção de instalar, e o próprio site oferece um botão.
 
+**Gestos no celular**, como nos apps do iPhone e do Android:
+
+| Gesto | Onde | O que faz |
+| --- | --- | --- |
+| Deslizar para a esquerda | Ativos escolhidos, ofertas e lista da carteira | Até o fim, remove; um pouco, deixa o botão **Remover** à mostra |
+| Deslizar para a direita | Ativos escolhidos | Põe ou tira da carteira |
+| Segurar | Ativos e ofertas | Abre o menu: detalhes da nota, carteira, editar, duplicar, remover |
+| Segurar e arrastar | Ativos, ofertas e carteira, em lista de uma coluna | Muda a ordem |
+| Puxar para baixo no topo | Qualquer aba | Atualiza dados de mercado e a base da aba |
+
+Toda remoção mostra um aviso com **Desfazer** por 5 segundos, que devolve o item ao mesmo lugar e com a mesma cor. No computador, o botão direito abre o mesmo menu, e os botões continuam valendo para mouse, teclado e leitores de tela. No celular, **Compartilhar** abre a folha do sistema. No Android, os gestos vibram de leve; o Safari do iPhone não permite vibrar pela web.
+
 - `app/manifest.ts`, `app/apple-icon.tsx` e `app/icone-*.png/`: nome, cores e ícones do app.
 - `public/sw.js`: service worker. Guarda a página, os arquivos e as últimas bases consultadas, para o app abrir sem internet com os dados mais recentes que o aparelho viu. Só é registrado em produção. Para descartar os caches antigos, mude `VERSAO` no arquivo.
 - `components/app-instalavel.tsx`: registro do service worker, aviso de falta de conexão e aviso de instalação, que some quando a pessoa o fecha ou instala o app.

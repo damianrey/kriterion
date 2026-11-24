@@ -179,6 +179,17 @@
   }
   html {
     @apply font-sans;
+    /* Jeito de app: sem o realce cinza ao tocar e sem o "puxar e quicar" do navegador, que o
+       puxar para atualizar do próprio app substitui. */
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+  /* Segurar um botão ou a barra não seleciona o texto dele, como num app. */
+  button,
+  nav,
+  [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
   }
 }
 

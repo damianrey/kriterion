@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Compass, FileDown, Link2, Moon, Sun } from "lucide-react";
+import { Compass, FileDown, Link2, Moon, Share2, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { MERCADO_BR } from "@/config/classes/acoes";
 import { MERCADO_EUA } from "@/config/classes/acoes-eua";
@@ -38,6 +38,8 @@ import { aplicarProjecao, mesclarDadosMercado } from "@/lib/fixed-income/projeca
 import type { Investidor, Oferta, Premissas } from "@/lib/fixed-income/types";
 import type { TituloTesouro } from "@/lib/tesouro/types";
 import { AbaAcoes } from "./aba-acoes";
+import { ProvedorAvisos } from "./avisos";
+import { PuxarParaAtualizar } from "./puxar-para-atualizar";
 import { PainelCarteira, ProvedorCarteira } from "./carteira";
 import type { ItemCarteira } from "@/lib/carteira";
 import { AvisoInstalacao, AvisoSemConexao } from "./app-instalavel";
@@ -209,6 +211,12 @@ export function Comparador() {
   const [emEdicao, setEmEdicao] = useState<Oferta | null>(null);
   const [mensagemOfertas, setMensagemOfertas] = useState<string | null>(null);
   const [linkCopiado, setLinkCopiado] = useState(false);
+  // No celular, a folha de compartilhar do sistema (WhatsApp, Mensagens) em vez de só copiar.
+  const [compartilharNativo] = useState(
+    () => typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches,
+  );
+  // Puxar para atualizar remonta a aba atual, que busca a base de novo.
+  const [versaoDados, setVersaoDados] = useState(0);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [painelAberto, setPainelAberto] = useState(false);
   const [fechandoPainel, setFechandoPainel] = useState(false);
@@ -429,6 +437,15 @@ export function Comparador() {
 
   const copiarLink = async () => {
     const url = `${window.location.origin}${window.location.pathname}${PREFIXO_URL}${codificarEstado(estado)}`;
+    if (compartilharNativo) {
+      try {
+        await navigator.share({ title: "kriterion: comparação de investimentos", url });
+        return;
+      } catch (erro) {
+        // Fechar a folha do sistema não é erro; outra falha cai no copiar.
+        if ((erro as Error).name === "AbortError") return;
+      }
+    }
     await navigator.clipboard.writeText(url);
     setLinkCopiado(true);
     setTimeout(() => setLinkCopiado(false), 2000);
@@ -446,6 +463,7 @@ export function Comparador() {
   };
 
   return (
+    <ProvedorAvisos>
     <ProvedorCarteira>
     <main className="mx-auto grid max-w-[160rem] gap-4 p-4 max-lg:pb-[calc(var(--altura-barra)+1rem)] sm:p-6 max-lg:sm:pb-[calc(var(--altura-barra)+1.5rem)] 2xl:px-10">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -465,7 +483,8 @@ export function Comparador() {
             <Compass /> <span className="max-sm:hidden">Guia rápido</span>
           </Button>
           <Button variant="outline" size="sm" onClick={copiarLink}>
-            <Link2 /> {linkCopiado ? "Link copiado" : "Copiar link"}
+            {compartilharNativo ? <Share2 /> : <Link2 />}{" "}
+            {compartilharNativo ? "Compartilhar" : linkCopiado ? "Link copiado" : "Copiar link"}
           </Button>
           <Button variant="outline" size="sm" disabled={gerandoPdf || (aba === "renda-fixa" && !comparacao)} onClick={gerarPdf}>
             <FileDown /> {gerandoPdf ? "Gerando…" : "Exportar PDF"}
@@ -474,6 +493,12 @@ export function Comparador() {
         </div>
       </header>
 
+      <PuxarParaAtualizar
+        onAtualizar={async () => {
+          setVersaoDados((versao) => versao + 1);
+          await atualizarMercado();
+        }}
+      />
       <AvisoSemConexao />
       <AvisoInstalacao />
       <PainelCarteira dataBase={dataBase} onAbrir={abrirDaCarteira} />
@@ -495,7 +520,7 @@ export function Comparador() {
       {/* A chave é a posição da aba: trocar de aba remonta o bloco e dispara a entrada. Ações do
           Brasil e dos EUA têm a mesma posição e trocam sem animar. */}
       <div
-        key={ORDEM_ABAS[aba]}
+        key={`${ORDEM_ABAS[aba]}-${versaoDados}`}
         className={cn("min-w-0", direcaoAba && ENTRADA_ABA[direcaoAba])}
       >
         {aba === "fiis" ? (
@@ -644,6 +669,7 @@ export function Comparador() {
                   ofertas: atual.ofertas.filter((oferta) => oferta.id !== id),
                 }))
               }
+              onRestaurar={(lista) => setEstado((atual) => ({ ...atual, ofertas: lista }))}
               onExportar={() => baixarArquivo(exportarOfertas(ofertas), "ofertas.json")}
               onImportar={importar}
               onCarregarPopulares={() => carregarModelo(OFERTAS_POPULARES, INVESTIDOR_POPULARES)}
@@ -735,5 +761,6 @@ export function Comparador() {
       ) : null}
     </main>
     </ProvedorCarteira>
+    </ProvedorAvisos>
   );
 }

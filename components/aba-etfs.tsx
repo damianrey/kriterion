@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
-import { ArrowUp, ExternalLink, X } from "lucide-react";
+import { ArrowUp, ExternalLink } from "lucide-react";
 import { MERCADO_ETFS_EUA, rotuloDaCategoria } from "@/config/classes/etfs";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,7 +28,7 @@ import { soDiferencas } from "@/lib/resumo-tabela";
 import { buscarJson } from "@/lib/buscar";
 import { cn } from "@/lib/utils";
 import { AjustePesos } from "./ajuste-pesos";
-import { EstrelaCarteira } from "./carteira";
+import { ListaDeAtivos } from "./lista-ativos";
 import { CabecalhoPainel, classesPainelLateral, ID_PAINEL_PARAMETROS } from "./barra-navegacao";
 import { DetalheNota, ListaAlertas, Selo } from "./cards-resultado";
 import { Ajuda, CampoNumero } from "./campos";
@@ -535,27 +534,17 @@ export function AbaEtfs({
                 Não foi possível carregar os dados dos ETFs.
               </p>
             ) : null}
-            <ul className="flex flex-wrap gap-2">
-              {selecao.map(({ ticker, cor }) => (
-                <li
-                  key={ticker}
-                  className="flex items-center gap-1.5 rounded-lg border py-1 pr-1 pl-2.5 text-sm"
-                >
-                  <MarcaSerie cor={cor} />
-                  {ticker}
-                  <EstrelaCarteira classe={eua ? "etfs-eua" : "etfs"} ticker={ticker} />
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="alvo-toque"
-                    aria-label={`Remover ${ticker}`}
-                    onClick={() => onSelecaoChange(selecao.filter((item) => item.ticker !== ticker))}
-                  >
-                    <X />
-                  </Button>
-                </li>
-              ))}
-            </ul>
+            <ListaDeAtivos
+              selecao={selecao}
+              classe={eua ? "etfs-eua" : "etfs"}
+              nomes={(ticker) => base?.etfs.find(({ t }) => t === ticker)?.nome}
+              onSelecaoChange={onSelecaoChange}
+              onDetalhes={
+                comparacao
+                  ? (ticker) => setDetalheTicker(ticker)
+                  : undefined
+              }
+            />
             {selecao.length < MIN_OFERTAS ? (
               <p className="text-sm text-muted-foreground">
                 Escolha pelo menos {MIN_OFERTAS} ETFs para comparar.

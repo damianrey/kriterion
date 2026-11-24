@@ -11,7 +11,10 @@ import { MAX_OFERTAS, MIN_OFERTAS } from "@/lib/estado";
 import type { Oferta } from "@/lib/fixed-income/types";
 import { validarOferta } from "@/lib/fixed-income/validacao";
 import { formatarData } from "@/lib/format";
+import { moverItem } from "@/lib/gestos";
 import { cn } from "@/lib/utils";
+import { useAvisoDeRemocao } from "./avisos";
+import { ItemGestual } from "./item-gestual";
 
 /** Em áreas muito largas, uma coluna por oferta. Classes literais para o Tailwind encontrá-las. */
 export const COLUNAS_POR_OFERTA: Record<number, string> = {
@@ -40,6 +43,7 @@ export function ListaOfertas({
   onEditar,
   onDuplicar,
   onRemover,
+  onRestaurar,
   onExportar,
   onImportar,
   onCarregarPopulares,
@@ -53,6 +57,8 @@ export function ListaOfertas({
   onEditar: (oferta: Oferta) => void;
   onDuplicar: (oferta: Oferta) => void;
   onRemover: (id: string) => void;
+  /** Troca a lista inteira: para desfazer uma remoção e para reordenar. */
+  onRestaurar: (ofertas: Oferta[]) => void;
   onExportar: () => void;
   onImportar: (arquivo: File) => void;
   onCarregarPopulares: () => void;
@@ -60,6 +66,12 @@ export function ListaOfertas({
 }) {
   const entrada = useRef<HTMLInputElement>(null);
   const cheia = ofertas.length >= MAX_OFERTAS;
+  const avisar = useAvisoDeRemocao();
+  const remover = (oferta: Oferta) => {
+    const anterior = [...ofertas];
+    onRemover(oferta.id);
+    avisar(`${oferta.nome} saiu da comparação`, () => onRestaurar(anterior));
+  };
   const temPopular = ofertas.some(({ id }) => id.startsWith(PREFIXO_POPULAR));
 
   return (
@@ -116,55 +128,70 @@ export function ListaOfertas({
             COLUNAS_POR_OFERTA[ofertas.length],
           )}
         >
-          {ofertas.map((oferta) => {
+          {ofertas.map((oferta, indice) => {
             const problemas = validarOferta(oferta, dataBase);
             return (
-              <li key={oferta.id} className="rounded-lg border p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <MarcaSerie cor={oferta.cor} />
-                      <span className="min-w-0 text-sm font-medium wrap-anywhere">{oferta.nome}</span>
-                      <Badge variant="secondary">
-                        {oferta.tipo === "Tesouro" ? "Tesouro Direto" : oferta.tipo}
-                      </Badge>
+              <li key={oferta.id} className="min-w-0">
+                <ItemGestual
+                  titulo={oferta.nome}
+                  onRemover={() => remover(oferta)}
+                  acoes={[
+                    { rotulo: "Editar", icone: <Pencil />, onSelecionar: () => onEditar(oferta) },
+                    { rotulo: "Duplicar", icone: <Copy />, onSelecionar: () => onDuplicar(oferta), desabilitada: cheia },
+                  ]}
+                  reordenar={{
+                    grupo: "ofertas",
+                    indice,
+                    onSoltar: (de, para) => onRestaurar(moverItem(ofertas, de, para)),
+                  }}
+                  className="border"
+                >
+                  <div className="flex items-start justify-between gap-2 p-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <MarcaSerie cor={oferta.cor} />
+                        <span className="min-w-0 text-sm font-medium wrap-anywhere">{oferta.nome}</span>
+                        <Badge variant="secondary">
+                          {oferta.tipo === "Tesouro" ? "Tesouro Direto" : oferta.tipo}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {oferta.instituicao} · {descreverTaxa(oferta)} · {descreverPrazo(oferta)} ·{" "}
+                        {descreverLiquidez(oferta)}
+                      </p>
+                      {problemas.length > 0 ? (
+                        <p className="mt-1 text-xs text-[var(--aviso)]">{problemas[0]}</p>
+                      ) : null}
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {oferta.instituicao} · {descreverTaxa(oferta)} · {descreverPrazo(oferta)} ·{" "}
-                      {descreverLiquidez(oferta)}
-                    </p>
-                    {problemas.length > 0 ? (
-                      <p className="mt-1 text-xs text-[var(--aviso)]">{problemas[0]}</p>
-                    ) : null}
+                    <div className="flex shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Editar ${oferta.nome}`}
+                        onClick={() => onEditar(oferta)}
+                      >
+                        <Pencil />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Duplicar ${oferta.nome}`}
+                        disabled={cheia}
+                        onClick={() => onDuplicar(oferta)}
+                      >
+                        <Copy />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remover ${oferta.nome}`}
+                        onClick={() => remover(oferta)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Editar ${oferta.nome}`}
-                      onClick={() => onEditar(oferta)}
-                    >
-                      <Pencil />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Duplicar ${oferta.nome}`}
-                      disabled={cheia}
-                      onClick={() => onDuplicar(oferta)}
-                    >
-                      <Copy />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Remover ${oferta.nome}`}
-                      onClick={() => onRemover(oferta.id)}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
-                </div>
+                </ItemGestual>
               </li>
             );
           })}
